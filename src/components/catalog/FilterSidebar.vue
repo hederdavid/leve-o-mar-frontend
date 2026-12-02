@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { BrazilianRegion, WaterType } from '@/types/beach'
 import type { ProductFilterParams } from '@/types/product'
@@ -41,12 +41,15 @@ function resetFilters() {
   emitFilter()
 }
 
-onMounted(() => {
-  const regQuery = String(route.query.regiao || '') as BrazilianRegion
-  if (regions.includes(regQuery)) {
-    selectedRegion.value = regQuery
-  }
-})
+watch(
+  () => route.query.regiao,
+  (regiao) => {
+    const regQuery = String(regiao || '') as BrazilianRegion
+    selectedRegion.value = regions.includes(regQuery) ? regQuery : ''
+    emitFilter()
+  },
+  { immediate: true }
+)
 
 watch([selectedRegion, selectedWaterType, onlyLimited, maxPrice], emitFilter)
 </script>

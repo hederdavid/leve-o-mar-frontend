@@ -50,14 +50,17 @@ describe('ProductSummary.vue', () => {
     expect(wrapper.text()).toContain('Preview do Rótulo Personalizado')
     expect(wrapper.text()).toContain('Para Marina Costa Navegante')
 
-    const addBtn = wrapper.findAll('button').find((b) => b.text().includes('Adicionar às Minhas Aventuras'))
+    const addBtn = wrapper.findAll('button').find((b) => b.text().includes('Adicionar ao Carrinho'))
     expect(addBtn).toBeDefined()
     await addBtn!.trigger('click')
 
     expect(cartStore.items.length).toBe(1)
+    expect(cartStore.items[0]!.quantity).toBe(1)
     expect(cartStore.items[0]!.customization).toBeDefined()
     expect(cartStore.items[0]!.customization?.recipientName).toBe('Para Marina Costa Navegante')
     expect(cartStore.items[0]!.customization?.glassType).toBe('Fosco Sea Glass')
     expect(cartStore.items[0]!.customization?.waxSealColor).toBe('Dourado Solar')
+    expect(wrapper.text()).toContain('6x de')
+    expect(wrapper.text()).toContain('5% OFF')
   })
 })

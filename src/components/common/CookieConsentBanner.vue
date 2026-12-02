@@ -30,6 +30,7 @@ onMounted(() => {
 <template>
   <div
     v-if="isVisible"
+    data-cookie-banner
     class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 animate-fade-in"
   >
     <div class="card-maritimo p-5 sm:p-6 bg-white/95 backdrop-blur-xl border border-[#E6E1D6] shadow-2xl space-y-4">

@@ -50,6 +50,18 @@ describe('CheckoutView.vue', () => {
 
     expect(wrapper.findAll('nav[aria-label="Etapas do Checkout"] li').length).toBe(4)
     expect(wrapper.text()).toContain('Identificação do Cliente')
+    expect(wrapper.text()).toContain(mockProducts[0]!.beachName)
+
+    await wrapper.find('#checkout-name').setValue('Marina Costa Navegante')
+    await wrapper.find('#checkout-email').setValue('marina@exemplo.com.br')
+
+    await router.push('/checkout?step=3')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Forma e Dados do Pagamento')
+    const pixRadio = wrapper.find('input[type="radio"][value="PIX"]')
+    await pixRadio.setValue(true)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Desconto Pix (5% OFF)')
 
     await router.push('/checkout?step=5')
     await flushPromises()

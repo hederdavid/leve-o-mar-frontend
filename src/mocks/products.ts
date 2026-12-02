@@ -40,9 +40,9 @@ export const mockProducts: Product[] = [
       collectionDate: 'Janeiro de 2025'
     },
     story: 'Inspirada nas marés mansas das galés que transformam o mar em uma imensa piscina de água morna turquesa.',
-    bottleImage: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/products/maragogi.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/products/maragogi.jpg',
       secondary: 'https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80'
@@ -88,9 +88,9 @@ export const mockProducts: Product[] = [
       collectionDate: 'Fevereiro de 2025'
     },
     story: 'Preserva a memória das ruas de areia fofa e do pôr do sol mais lendário do litoral cearense.',
-    bottleImage: 'https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/products/jericoacoara.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/products/jericoacoara.jpg',
       secondary: 'https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=800&q=80'
@@ -136,9 +136,9 @@ export const mockProducts: Product[] = [
       collectionDate: 'Janeiro de 2025'
     },
     story: 'Uma homenagem ao arquipélago mais preservado do Brasil com rótulo numerado individualmente.',
-    bottleImage: 'https://images.unsplash.com/photo-1590523741831-ab7e8b8f9c7f?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/products/fernando-de-noronha.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1590523741831-ab7e8b8f9c7f?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/products/fernando-de-noronha.jpg',
       secondary: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=800&q=80'
@@ -184,9 +184,9 @@ export const mockProducts: Product[] = [
       collectionDate: 'Março de 2025'
     },
     story: 'Um pedaço do único deserto do mundo repleto de milhares de lagoas pluviais de cores azul e esmeralda.',
-    bottleImage: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/products/lencois-maranhenses.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/products/lencois-maranhenses.jpg',
       secondary: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=800&q=80'
@@ -232,9 +232,9 @@ export const mockProducts: Product[] = [
       collectionDate: 'Novembro de 2024'
     },
     story: 'Preserva a atmosfera rústica e charmosa da baía em meia-lua abraçada por morros da Mata Atlântica.',
-    bottleImage: 'https://images.unsplash.com/photo-1515238152791-8216bfdf89a7?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/products/praia-do-rosa.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1515238152791-8216bfdf89a7?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/products/praia-do-rosa.jpg',
       secondary: 'https://images.unsplash.com/photo-1473496169904-658ba7c44d8a?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=800&q=80'
@@ -280,9 +280,9 @@ export const mockProducts: Product[] = [
       collectionDate: 'Janeiro de 2025'
     },
     story: 'Famosa pelo fenômeno da ressurgência que traz águas polares transparentes e ricas em vida para a costa fluminense.',
-    bottleImage: 'https://images.unsplash.com/photo-1518684079-3c830dcef090?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/products/arraial-do-cabo.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1518684079-3c830dcef090?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/products/arraial-do-cabo.jpg',
       secondary: 'https://images.unsplash.com/photo-1483728642387-6c3bdd6c93e5?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1515238152791-8216bfdf89a7?auto=format&fit=crop&w=800&q=80'
@@ -328,9 +328,9 @@ export const mockProducts: Product[] = [
       collectionDate: 'Fevereiro de 2025'
     },
     story: 'A praia mais premiada do mundo, acessada por escadarias cravadas na rocha, agora eternizada em garrafa de coleção.',
-    bottleImage: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/products/baia-do-sancho.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/products/baia-do-sancho.jpg',
       secondary: 'https://images.unsplash.com/photo-1590523741831-ab7e8b8f9c7f?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=800&q=80'
@@ -376,9 +376,9 @@ export const mockProducts: Product[] = [
       collectionDate: 'Dezembro de 2024'
     },
     story: 'A magia do encontro da água doce cristalina com a selva amazônica que só emerge durante a seca do rio.',
-    bottleImage: 'https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/products/alter-do-chao.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/products/alter-do-chao.jpg',
       secondary: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=800&q=80'

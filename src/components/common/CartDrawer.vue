@@ -97,7 +97,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyDown))
             </div>
             <div>
               <h2 class="font-serif-editorial text-base sm:text-lg font-bold text-[#0A2B42]">
-                Suas Aventuras
+                Seu Carrinho
               </h2>
               <span class="text-[10px] sm:text-[11px] text-[#5A738E] block -mt-0.5">
                 {{ cartStore.totalItemsCount }} {{ cartStore.totalItemsCount === 1 ? 'garrafa selecionada' : 'garrafas selecionadas' }}
@@ -148,7 +148,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyDown))
                 <CheckCircle2 :size="14" class="text-emerald-600" />
                 <span>Produto Adicionado ao Carrinho</span>
               </span>
-              <span class="text-[10px] font-mono font-semibold text-emerald-700">1x incluído agora</span>
+              <span class="text-[10px] font-mono font-semibold text-emerald-700">{{ cartStore.lastAddedItem.quantity }}x no carrinho</span>
             </div>
             <p class="font-serif-editorial font-bold text-sm text-[#0A2B42]">
               {{ cartStore.lastAddedItem.product.name }} ({{ cartStore.lastAddedItem.product.beachName }})

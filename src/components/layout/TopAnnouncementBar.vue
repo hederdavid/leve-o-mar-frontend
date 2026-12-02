@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ChevronLeft, ChevronRight, Sparkles, Truck, CreditCard, ShieldCheck } from 'lucide-vue-next'
+import { toast } from 'vue-sonner'
 
 const announcements = [
   {
@@ -8,30 +9,47 @@ const announcements = [
     icon: Truck,
     text: 'Frete Grátis acima de R$ 79,90',
     link: '/colecao',
-    highlight: 'Aproveite'
+    highlight: 'Aproveite',
+    copyCode: ''
   },
   {
     id: 2,
     icon: Sparkles,
     text: 'Ganhe 10% OFF com o cupom MAR10',
     link: '/colecao',
-    highlight: 'Copiar'
+    highlight: 'Copiar',
+    copyCode: 'MAR10'
   },
   {
     id: 3,
     icon: CreditCard,
-    text: 'Até 6x sem juros ou 5% no Pix',
-    link: '/personalizar',
-    highlight: 'Personalizar'
+    text: 'Até 6x sem juros ou 5% OFF no Pix',
+    link: '/colecao',
+    highlight: 'Ver Coleção',
+    copyCode: ''
   },
   {
     id: 4,
     icon: ShieldCheck,
     text: 'Garantia de Chegada Segura do Vidro',
     link: '/sobre',
-    highlight: 'Saiba Mais'
+    highlight: 'Saiba Mais',
+    copyCode: ''
   }
 ]
+
+function handleAnnouncementClick(e: Event) {
+  const current = announcements[currentIndex.value]
+  if (current?.copyCode) {
+    e.preventDefault()
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(current.copyCode).catch(() => {})
+    }
+    toast.success(`Cupom ${current.copyCode} copiado!`, {
+      description: 'Aplique no carrinho ou checkout para ganhar 10% OFF.'
+    })
+  }
+}
 
 const currentIndex = ref(0)
 let timer: ReturnType<typeof setInterval> | null = null
@@ -82,6 +100,7 @@ onUnmounted(stopTimer)
         <router-link
           :to="announcements[currentIndex]?.link || '/colecao'"
           class="inline-flex items-center gap-1.5 sm:gap-2 group hover:underline font-medium transition-all max-w-full"
+          @click="handleAnnouncementClick"
         >
           <component :is="announcements[currentIndex]?.icon" :size="14" class="text-[#F59E0B] flex-shrink-0" />
           <span class="truncate">{{ announcements[currentIndex]?.text }}</span>

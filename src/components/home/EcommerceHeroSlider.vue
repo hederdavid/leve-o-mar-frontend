@@ -25,14 +25,14 @@ const slides: HeroSlide[] = [
     id: 1,
     badge: 'OFERTA DA TEMPORADA 2026',
     tagline: 'Águas Preservadas do Litoral Brasileiro',
-    title: 'COMPRE 2 GARRAFAS =',
-    highlightText: 'GANHE O RÓTULO PERSONALIZADO',
-    description: 'Traga a pureza e a energia do oceano para a sua decoração com rótulo artesanal e coordenadas reais gravadas.',
-    primaryCtaText: 'APROVEITAR AGORA',
+    title: 'LEVE O MAR PARA CASA ·',
+    highlightText: 'RÓTULO PERSONALIZADO GRÁTIS',
+    description: 'Traga a pureza e a energia do oceano para a sua decoração com rótulo artesanal, lacre de cera e coordenadas reais gravadas.',
+    primaryCtaText: 'EXPLORAR COLEÇÃO',
     primaryCtaLink: '/colecao',
     secondaryCtaText: 'Personalizar Rótulo',
     secondaryCtaLink: '/personalizar',
-    offerPillText: 'Válido para todas as 48 praias do Brasil',
+    offerPillText: 'Frete Grátis acima de R$ 79,90 · 5% OFF no Pix',
     imageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
     beachName: 'Fernando de Noronha',
     bgColorClass: 'from-[#0B3C5D]/10 via-[#F7F4EE] to-[#EDE7DA]'
@@ -203,7 +203,7 @@ onUnmounted(stopAutoPlay)
     <button
       type="button"
       aria-label="Próximo slide"
-      class="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/90 hover:bg-white text-[#0A2B42] border border-[#E6E1D6] shadow-lg flex items-center justify-center transition-all cursor-pointer hover:scale-110 active:scale-95"
+      class="absolute right-14 sm:right-16 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/90 hover:bg-white text-[#0A2B42] border border-[#E6E1D6] shadow-lg flex items-center justify-center transition-all cursor-pointer hover:scale-110 active:scale-95"
       @click="nextSlide"
     >
       <ChevronRight :size="20" />

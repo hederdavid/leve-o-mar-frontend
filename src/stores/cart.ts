@@ -6,11 +6,27 @@ import type { Product } from '@/types/product'
 import { toast } from 'vue-sonner'
 import { analytics } from '@/services/analytics'
 
+export const FREE_SHIPPING_THRESHOLD = 79.9
+export const PIX_DISCOUNT_PERCENT = 5
+
+function getCustomizationKey(customization?: CartCustomization): string {
+  if (!customization) return ''
+  return JSON.stringify({
+    glassType: customization.glassType || '',
+    corkType: customization.corkType || '',
+    waxSealColor: customization.waxSealColor || '',
+    recipientName: customization.recipientName || '',
+    giftMessage: customization.giftMessage || '',
+    dedicationText: customization.dedicationText || '',
+    fontStyle: customization.fontStyle || ''
+  })
+}
+
 export const useCartStore = defineStore('cart', () => {
   const items = useLocalStorage<CartItem[]>('leve-o-mar:cart-items', [])
   const isDrawerOpen = ref(false)
   const lastAddedItem = ref<CartItem | null>(null)
-  const shippingCep = useLocalStorage<string>('leve-o-mar:shipping-cep', '40140-130')
+  const shippingCep = useLocalStorage<string>('leve-o-mar:shipping-cep', '')
   const selectedShipping = useLocalStorage<ShippingOption | null>('leve-o-mar:selected-shipping', null)
   const couponCode = useLocalStorage<string>('leve-o-mar:coupon-code', '')
 
@@ -21,6 +37,18 @@ export const useCartStore = defineStore('cart', () => {
   const subtotal = computed(() =>
     items.value.reduce((acc, item) => acc + item.product.price * item.quantity, 0)
   )
+
+  const hasFreeShipping = computed(() => subtotal.value >= FREE_SHIPPING_THRESHOLD)
+
+  function isFreeShippingOption(option: ShippingOption | null): boolean {
+    if (!option || !hasFreeShipping.value) return false
+    return option.id.toLowerCase().includes('pac')
+  }
+
+  function getEffectiveShippingPrice(option: ShippingOption | null): number {
+    if (!option) return 0
+    return isFreeShippingOption(option) ? 0 : option.price
+  }
 
   function openDrawer() {
     isDrawerOpen.value = true
@@ -39,24 +67,22 @@ export const useCartStore = defineStore('cart', () => {
     selectedShipping.value = option
   }
 
-  function addItem(product: Product, customization?: CartCustomization) {
-    const existingIndex = items.value.findIndex((item) => item.product.id === product.id)
+  function addItem(product: Product, customization?: CartCustomization, quantity = 1) {
+    const qtyToAdd = Math.max(1, Math.floor(quantity))
+    const incomingKey = getCustomizationKey(customization)
+    const existingIndex = items.value.findIndex(
+      (item) => item.product.id === product.id && getCustomizationKey(item.customization) === incomingKey
+    )
 
     let targetItem: CartItem
     if (existingIndex > -1 && items.value[existingIndex]) {
-      items.value[existingIndex]!.quantity += 1
-      if (customization) {
-        items.value[existingIndex]!.customization = {
-          ...items.value[existingIndex]!.customization,
-          ...customization
-        }
-      }
+      items.value[existingIndex]!.quantity += qtyToAdd
       targetItem = items.value[existingIndex]!
     } else {
       targetItem = {
-        id: `cart-${product.id}-${Date.now()}`,
+        id: `cart-${product.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         product,
-        quantity: 1,
+        quantity: qtyToAdd,
         customization,
         addedAt: new Date().toISOString()
       }
@@ -70,11 +96,12 @@ export const useCartStore = defineStore('cart', () => {
       name: product.name,
       beach: product.beachName,
       price: product.price,
+      quantity: qtyToAdd,
       hasCustomization: !!customization
     })
 
-    toast.success(`"${product.name}" adicionada às suas aventuras!`, {
-      description: `Destino ${product.beachName} · R$ ${product.price.toFixed(2).replace('.', ',')}`
+    toast.success(`"${product.name}" adicionada ao carrinho!`, {
+      description: `${qtyToAdd}x · Destino ${product.beachName} · R$ ${(product.price * qtyToAdd).toFixed(2).replace('.', ',')}`
     })
 
     openDrawer()
@@ -121,6 +148,9 @@ export const useCartStore = defineStore('cart', () => {
     couponCode,
     totalItemsCount,
     subtotal,
+    hasFreeShipping,
+    isFreeShippingOption,
+    getEffectiveShippingPrice,
     openDrawer,
     closeDrawer,
     toggleDrawer,

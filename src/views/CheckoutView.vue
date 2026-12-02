@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
-import { useCartStore } from '@/stores/cart'
+import { useCartStore, PIX_DISCOUNT_PERCENT } from '@/stores/cart'
 import { useOrdersStore } from '@/stores/orders'
 import { useAuthStore } from '@/stores/auth'
 import { orderService } from '@/services/orderService'
@@ -41,6 +41,7 @@ const authStore = useAuthStore()
 
 const createdOrder = ref<Order | null>(null)
 const currentStep = ref<number>(1)
+const maxReachedStep = ref<number>(1)
 
 const mainCheckoutSteps = [
   { id: 1, targetStep: 1, label: 'Identificação' },
@@ -56,20 +57,20 @@ const activeVisualStepId = computed(() => {
   return 4
 })
 
-const customerName = ref('Marina Costa Navegante')
-const customerEmail = ref('marina.navegante@exemplo.com.br')
-const customerCpf = ref('111.222.333-44')
-const customerPhone = ref('(71) 99812-3456')
+const customerName = ref('')
+const customerEmail = ref('')
+const customerCpf = ref('')
+const customerPhone = ref('')
 const checkoutMode = ref<'GUEST' | 'ACCOUNT'>('GUEST')
 const lgpdConsent = ref(true)
 
-const cep = ref(cartStore.shippingCep || '40140-130')
-const street = ref('Avenida Oceânica')
-const number = ref('240')
-const complement = ref('Apto 502')
-const neighborhood = ref('Barra')
-const city = ref('Salvador')
-const state = ref('BA')
+const cep = ref(cartStore.shippingCep || '')
+const street = ref('')
+const number = ref('')
+const complement = ref('')
+const neighborhood = ref('')
+const city = ref('')
+const state = ref('')
 const isSearchingCep = ref(false)
 const billingSameAsShipping = ref(true)
 
@@ -78,16 +79,19 @@ const selectedShipping = ref<ShippingOption | null>(cartStore.selectedShipping)
 
 const paymentMethod = ref<'CREDIT_CARD' | 'PIX' | 'BOLETO'>('CREDIT_CARD')
 
-const cardNumber = ref('4532 0000 1111 2222')
-const cardHolder = ref('MARINA C NAVEGANTE')
-const cardExpiry = ref('12/29')
-const cardCvv = ref('789')
-const installments = ref('3')
+const cardNumber = ref('')
+const cardHolder = ref('')
+const cardExpiry = ref('')
+const cardCvv = ref('')
+const installments = ref('1')
 const isCardFlipped = ref(false)
 
-const couponCode = ref(cartStore.couponCode || 'MAR10')
+const couponCode = ref(cartStore.couponCode || '')
 const discountPercent = ref(10)
-const isCouponApplied = ref(true)
+const isCouponApplied = ref(
+  cartStore.couponCode.trim().toUpperCase() === 'MAR10' ||
+    cartStore.couponCode.trim().toUpperCase() === 'LEVEOMAR'
+)
 const termsAccepted = ref(true)
 
 const isSubmitting = ref(false)
@@ -96,23 +100,44 @@ const authProtocol = ref('AUTH-3DS-849201-BR')
 
 const maskedCardDisplay = computed(() => {
   const clean = cardNumber.value.replace(/\D/g, '')
-  const last4 = clean.slice(-4) || '2222'
+  const last4 = clean.slice(-4) || '0000'
   const brand = clean.startsWith('5') ? 'Mastercard' : clean.startsWith('6') ? 'Elo' : 'Visa'
   return `${brand} •••• ${last4}`
 })
 
-const discountAmount = computed(() => {
+const paymentSummaryLabel = computed(() => {
+  const method = createdOrder.value?.paymentMethod || paymentMethod.value
+  if (method === 'PIX') return `Pix Instantâneo (${PIX_DISCOUNT_PERCENT}% OFF)`
+  if (method === 'BOLETO') return 'Boleto Bancário'
+  return `Cartão de Crédito ${maskedCardDisplay.value}`
+})
+
+const checkoutItems = computed(() => cartStore.items)
+
+const couponDiscountAmount = computed(() => {
   if (!isCouponApplied.value) return 0
   return (cartStore.subtotal * discountPercent.value) / 100
 })
 
-const shippingAmount = computed(() => selectedShipping.value?.price || 29.9)
+const pixDiscountAmount = computed(() => {
+  if (paymentMethod.value !== 'PIX') return 0
+  const baseAfterCoupon = Math.max(0, cartStore.subtotal - couponDiscountAmount.value)
+  return (baseAfterCoupon * PIX_DISCOUNT_PERCENT) / 100
+})
+
+const discountAmount = computed(() => couponDiscountAmount.value + pixDiscountAmount.value)
+
+const shippingAmount = computed(() => cartStore.getEffectiveShippingPrice(selectedShipping.value))
 
 const finalTotal = computed(() => {
   return Math.max(0, cartStore.subtotal + shippingAmount.value - discountAmount.value)
 })
 
 const totalFormatted = computed(() => `R$ ${finalTotal.value.toFixed(2).replace('.', ',')}`)
+
+const orderTotalFormatted = computed(
+  () => `R$ ${activeOrderForDisplay.value.total.toFixed(2).replace('.', ',')}`
+)
 
 const activeOrderForDisplay = computed<Order>(() => {
   if (createdOrder.value) {
@@ -126,8 +151,8 @@ const activeOrderForDisplay = computed<Order>(() => {
       orderNumber: orderNumber.value,
       trackingCode: 'LOM-BR-849201BR',
       customer: {
-        name: customerName.value,
-        email: customerEmail.value,
+        name: customerName.value || 'Colecionador Leve o Mar',
+        email: customerEmail.value || 'cliente@leveomar.com.br',
         phone: customerPhone.value,
         cpf: customerCpf.value
       },
@@ -148,11 +173,6 @@ const activeOrderForDisplay = computed<Order>(() => {
                 id: 'demo-item-1',
                 product: fallbackItemProduct,
                 quantity: 1,
-                customization: {
-                  glassType: 'Fosco Sea Glass',
-                  recipientName: 'Para Marina Costa Navegante',
-                  giftMessage: 'Que a calmaria do mar acompanhe cada novo dia.'
-                },
                 addedAt: new Date().toISOString()
               }
             ],
@@ -160,15 +180,15 @@ const activeOrderForDisplay = computed<Order>(() => {
         id: 'pac-seguro',
         name: 'Entrega Padrão Marítima (PAC Protegido)',
         carrier: 'Correios com Seguro Vidro',
-        price: 29.9,
+        price: 0,
         estimatedDays: 7,
         isFragileProtected: true
       },
       paymentMethod: paymentMethod.value,
-      subtotal: cartStore.subtotal || 89.9,
+      subtotal: cartStore.subtotal,
       shippingTotal: shippingAmount.value,
       discount: discountAmount.value,
-      total: finalTotal.value || 107.8,
+      total: finalTotal.value,
       status: 'PAID',
       createdAt: new Date().toISOString(),
       estimatedDeliveryDate: new Date(Date.now() + 5 * 86400000).toISOString(),
@@ -178,35 +198,74 @@ const activeOrderForDisplay = computed<Order>(() => {
   )
 })
 
-function ensureCartHasSampleItem() {
-  if (cartStore.items.length === 0 && currentStep.value <= 6) {
-    const sample = mockProducts[1] || mockProducts[0]
-    if (sample) {
-      cartStore.addItem(sample, {
-        glassType: 'Fosco Sea Glass',
-        corkType: 'Rolha de Cortiça com Lacre Dourado Solar',
-        recipientName: 'Para Marina Costa Navegante',
-        giftMessage: 'Que a calmaria das águas de Fernando de Noronha acompanhe cada novo dia.',
-        dedicationText: 'Que a calmaria das águas de Fernando de Noronha acompanhe cada novo dia.',
-        includeCollectorCertificate: true
-      })
-      cartStore.closeDrawer()
-    }
+function formatCpfInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  const digits = input.value.replace(/\D/g, '').slice(0, 11)
+  let formatted = digits
+  if (digits.length > 9) {
+    formatted = `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`
+  } else if (digits.length > 6) {
+    formatted = `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`
+  } else if (digits.length > 3) {
+    formatted = `${digits.slice(0, 3)}.${digits.slice(3)}`
   }
+  customerCpf.value = formatted
+}
+
+function formatPhoneInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  const digits = input.value.replace(/\D/g, '').slice(0, 11)
+  let formatted = digits
+  if (digits.length > 6) {
+    formatted = `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
+  } else if (digits.length > 2) {
+    formatted = `(${digits.slice(0, 2)}) ${digits.slice(2)}`
+  }
+  customerPhone.value = formatted
+}
+
+function formatCepInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  const digits = input.value.replace(/\D/g, '').slice(0, 8)
+  cep.value = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits
+}
+
+function formatCardNumberInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  const digits = input.value.replace(/\D/g, '').slice(0, 16)
+  cardNumber.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ')
+}
+
+function formatCardExpiryInput(event: Event) {
+  const input = event.target as HTMLInputElement
+  const digits = input.value.replace(/\D/g, '').slice(0, 4)
+  cardExpiry.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
 }
 
 function fillSavedProfile() {
-  customerName.value = demoUser.name
-  customerEmail.value = demoUser.email
-  customerPhone.value = demoUser.phone || '(71) 99812-3456'
-  customerCpf.value = demoUser.cpf || '111.222.333-44'
+  const profile = authStore.user || demoUser
+  customerName.value = profile.name
+  customerEmail.value = profile.email
+  customerPhone.value = profile.phone || '(71) 99812-3456'
+  customerCpf.value = profile.cpf || '111.222.333-44'
   toast.success('Dados do seu perfil carregados.')
 }
 
 function goToStep(step: number) {
   currentStep.value = step
+  if (step > maxReachedStep.value) {
+    maxReachedStep.value = step
+  }
   if (typeof window !== 'undefined') {
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
+function handleStepperClick(targetStep: number) {
+  if (targetStep <= maxReachedStep.value) {
+    goToStep(targetStep)
+  } else {
+    toast.info('Conclua a etapa atual antes de avançar.')
   }
 }
 
@@ -306,6 +365,7 @@ async function finalizeOrder(verifiedOtpCode?: string) {
     createdOrder.value = newOrder
     orderNumber.value = newOrder.orderNumber
     ordersStore.addOrder(newOrder)
+    cartStore.clearCart()
     currentStep.value = 7
 
     analytics.track('complete_purchase', {
@@ -342,21 +402,24 @@ watch(
     const parsed = Number(stepParam)
     if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 8) {
       currentStep.value = parsed
-      ensureCartHasSampleItem()
+      if (parsed > maxReachedStep.value) {
+        maxReachedStep.value = parsed
+      }
     }
   },
   { immediate: true }
 )
 
 onMounted(() => {
-  ensureCartHasSampleItem()
   if (authStore.user) {
     customerName.value = authStore.user.name
     customerEmail.value = authStore.user.email
-    customerPhone.value = authStore.user.phone || '(71) 99812-3456'
-    customerCpf.value = authStore.user.cpf || '111.222.333-44'
+    customerPhone.value = authStore.user.phone || ''
+    customerCpf.value = authStore.user.cpf || ''
   }
-  searchCep()
+  if (cep.value.replace(/\D/g, '').length === 8) {
+    searchCep()
+  }
 })
 </script>
 
@@ -389,7 +452,7 @@ onMounted(() => {
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                       : 'bg-[#F7F4EE] text-[#5A738E] border-[#E6E1D6] hover:text-[#0A2B42]'
                 "
-                @click="goToStep(step.targetStep)"
+                @click="handleStepperClick(step.targetStep)"
               >
                 <span
                   class="w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-mono"
@@ -462,10 +525,10 @@ onMounted(() => {
               <ShieldCheck :size="16" class="text-[#0B3C5D]" />
               <span>Garantia de Envio Protegido Ativa</span>
             </span>
-            <span class="text-emerald-700">{{ totalFormatted }}</span>
+            <span class="text-emerald-700">{{ orderTotalFormatted }}</span>
           </div>
           <p>
-            Pagamento aprovado via <strong>{{ maskedCardDisplay }}</strong>. Sua garrafa está sendo preparada artesanalmente com lacre de cera naval e embalagem antiimpacto.
+            Pagamento aprovado via <strong>{{ paymentSummaryLabel }}</strong>. Sua garrafa está sendo preparada artesanalmente com lacre de cera naval e embalagem antiimpacto.
           </p>
         </div>
 
@@ -493,6 +556,35 @@ onMounted(() => {
           >
             <Package :size="16" />
             <span>Meus Pedidos</span>
+          </RouterLink>
+        </div>
+      </div>
+
+      <div
+        v-else-if="checkoutItems.length === 0"
+        class="max-w-xl mx-auto card-maritimo p-10 text-center bg-white space-y-5 animate-fade-in"
+      >
+        <div class="w-16 h-16 bg-[#EBE7DE] text-[#0B3C5D] rounded-full flex items-center justify-center mx-auto">
+          <Package :size="28" />
+        </div>
+        <div class="space-y-1">
+          <h1 class="font-serif-editorial text-2xl font-bold text-[#0A2B42]">Seu carrinho está vazio</h1>
+          <p class="text-xs sm:text-sm text-[#5A738E]">
+            Adicione pelo menos uma garrafa da nossa coleção antes de iniciar o checkout.
+          </p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-3 pt-2">
+          <RouterLink
+            to="/colecao"
+            class="px-6 py-3 bg-[#0B3C5D] hover:bg-[#0A2B42] text-white text-xs font-bold rounded-full shadow transition-all"
+          >
+            Explorar Catálogo
+          </RouterLink>
+          <RouterLink
+            to="/carrinho"
+            class="px-6 py-3 bg-[#F7F4EE] hover:bg-[#EBE7DE] text-[#0A2B42] border border-[#D6CFC0] text-xs font-bold rounded-full transition-all"
+          >
+            Voltar ao Carrinho
           </RouterLink>
         </div>
       </div>
@@ -592,14 +684,16 @@ onMounted(() => {
                   </label>
                   <input
                     id="checkout-phone"
-                    v-model="customerPhone"
+                    :value="customerPhone"
                     name="phone"
                     type="tel"
                     inputmode="tel"
                     autocomplete="tel"
+                    maxlength="15"
                     required
                     placeholder="(71) 99812-3456"
                     class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-[#F7F4EE] border border-[#D6CFC0] focus:outline-none focus:ring-1 focus:ring-[#0B3C5D]"
+                    @input="formatPhoneInput"
                   />
                 </div>
 
@@ -609,13 +703,15 @@ onMounted(() => {
                   </label>
                   <input
                     id="checkout-cpf"
-                    v-model="customerCpf"
+                    :value="customerCpf"
                     name="cpf"
                     type="text"
                     inputmode="numeric"
+                    maxlength="14"
                     required
-                    placeholder="111.222.333-44"
+                    placeholder="000.000.000-00"
                     class="w-full text-xs font-mono px-3.5 py-2.5 rounded-xl bg-[#F7F4EE] border border-[#D6CFC0] focus:outline-none focus:ring-1 focus:ring-[#0B3C5D]"
+                    @input="formatCpfInput"
                   />
                 </div>
               </div>
@@ -669,14 +765,16 @@ onMounted(() => {
                   <div class="flex gap-2">
                     <input
                       id="checkout-cep"
-                      v-model="cep"
+                      :value="cep"
                       name="cep"
                       type="text"
                       inputmode="numeric"
                       autocomplete="shipping postal-code"
+                      maxlength="9"
                       required
-                      placeholder="40140-130"
+                      placeholder="00000-000"
                       class="w-full text-xs font-mono px-3.5 py-2.5 rounded-xl bg-[#F7F4EE] border border-[#D6CFC0] focus:outline-none focus:ring-1 focus:ring-[#0B3C5D]"
+                      @input="formatCepInput"
                     />
                     <button
                       type="button"
@@ -778,9 +876,17 @@ onMounted(() => {
                     </div>
                   </div>
 
-                  <span class="text-xs font-bold text-[#0B3C5D]">
-                    R$ {{ opt.price.toFixed(2).replace('.', ',') }}
-                  </span>
+                  <div class="text-right">
+                    <template v-if="cartStore.isFreeShippingOption(opt)">
+                      <span class="text-[10px] text-[#5A738E] line-through block">
+                        R$ {{ opt.price.toFixed(2).replace('.', ',') }}
+                      </span>
+                      <span class="text-xs font-extrabold text-emerald-700">Grátis</span>
+                    </template>
+                    <span v-else class="text-xs font-bold text-[#0B3C5D]">
+                      R$ {{ opt.price.toFixed(2).replace('.', ',') }}
+                    </span>
+                  </div>
                 </label>
               </fieldset>
 
@@ -819,17 +925,17 @@ onMounted(() => {
           </section>
 
           <section
-            v-else-if="currentStep === 3"
+            v-else-if="currentStep === 3 || currentStep === 4"
             aria-labelledby="step-metodo-pagamento-heading"
             class="card-maritimo p-6 sm:p-8 bg-white space-y-6 animate-fade-in"
           >
             <div class="flex items-center justify-between pb-4 border-b border-[#E6E1D6]">
               <div>
                 <span class="text-[10px] font-bold uppercase tracking-widest text-[#E86A58] block">
-                  Opções de Pagamento
+                  Pagamento Seguro
                 </span>
                 <h1 id="step-metodo-pagamento-heading" class="font-serif-editorial text-xl sm:text-2xl font-bold text-[#0A2B42]">
-                  Escolha a Forma de Pagamento
+                  Forma e Dados do Pagamento
                 </h1>
               </div>
             </div>
@@ -866,7 +972,7 @@ onMounted(() => {
                   </div>
                 </div>
                 <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-[#0B3C5D] text-white flex-shrink-0">
-                  Aprovação Imediata
+                  Até 6x s/ juros
                 </span>
               </label>
 
@@ -889,15 +995,15 @@ onMounted(() => {
                   <div>
                     <div class="flex items-center gap-2">
                       <QrCode :size="16" class="text-[#0B3C5D]" />
-                      <span class="text-sm font-bold text-[#0A2B42]">Pix Instantâneo</span>
+                      <span class="text-sm font-bold text-[#0A2B42]">Pix Instantâneo ({{ PIX_DISCOUNT_PERCENT }}% OFF)</span>
                     </div>
                     <p class="text-xs text-[#5A738E] mt-1">
-                      Pagamento rápido via QR Code ou chave Copia e Cola com liberação imediata do pedido.
+                      Desconto automático de {{ PIX_DISCOUNT_PERCENT }}% aplicado no total com aprovação instantânea.
                     </p>
                   </div>
                 </div>
                 <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 flex-shrink-0">
-                  Instantâneo 24/7
+                  {{ PIX_DISCOUNT_PERCENT }}% OFF
                 </span>
               </label>
 
@@ -933,67 +1039,7 @@ onMounted(() => {
               </label>
             </fieldset>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
-              <div class="p-3 rounded-xl bg-[#F7F4EE] border border-[#E6E1D6] text-xs flex items-center gap-2">
-                <Lock :size="15" class="text-[#0B3C5D] flex-shrink-0" />
-                <span class="text-[#5A738E]">Criptografia TLS 1.3</span>
-              </div>
-              <div class="p-3 rounded-xl bg-[#F7F4EE] border border-[#E6E1D6] text-xs flex items-center gap-2">
-                <ShieldCheck :size="15" class="text-[#0B3C5D] flex-shrink-0" />
-                <span class="text-[#5A738E]">Padrão PCI-DSS</span>
-              </div>
-              <div class="p-3 rounded-xl bg-[#F7F4EE] border border-[#E6E1D6] text-xs flex items-center gap-2">
-                <CheckCircle2 :size="15" class="text-emerald-600 flex-shrink-0" />
-                <span class="text-[#5A738E]">Compra Garantida</span>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                class="px-5 py-3 rounded-full border border-[#D6CFC0] text-xs font-bold text-[#5A738E] hover:text-[#0A2B42] inline-flex items-center gap-1.5 cursor-pointer"
-                @click="goToStep(2)"
-              >
-                <ArrowLeft :size="15" />
-                <span>Voltar</span>
-              </button>
-
-              <button
-                type="button"
-                class="px-7 py-3.5 bg-[#0B3C5D] hover:bg-[#0A2B42] text-white text-xs sm:text-sm font-bold rounded-full shadow-lg transition-all inline-flex items-center gap-2 cursor-pointer"
-                @click="goToStep(4)"
-              >
-                <span>Preencher Dados do Pagamento</span>
-                <ArrowRight :size="16" />
-              </button>
-            </div>
-          </section>
-
-          <section
-            v-else-if="currentStep === 4"
-            aria-labelledby="step-dados-pagamento-heading"
-            class="card-maritimo p-6 sm:p-8 bg-white space-y-6 animate-fade-in"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E6E1D6]">
-              <div>
-                <span class="text-[10px] font-bold uppercase tracking-widest text-[#E86A58] block">
-                  Pagamento Seguro
-                </span>
-                <h1 id="step-dados-pagamento-heading" class="font-serif-editorial text-xl sm:text-2xl font-bold text-[#0A2B42]">
-                  Dados do Pagamento
-                </h1>
-              </div>
-
-              <button
-                type="button"
-                class="text-xs font-bold text-[#0B3C5D] hover:underline cursor-pointer"
-                @click="goToStep(3)"
-              >
-                Trocar forma de pagamento
-              </button>
-            </div>
-
-            <form v-if="paymentMethod === 'CREDIT_CARD'" class="space-y-6" @submit.prevent="goToStep(5)">
+            <form v-if="paymentMethod === 'CREDIT_CARD'" class="space-y-5 pt-4 border-t border-[#E6E1D6]" @submit.prevent="goToStep(5)">
               <InteractiveCreditCard
                 :card-number="cardNumber"
                 :card-holder="cardHolder"
@@ -1009,15 +1055,16 @@ onMounted(() => {
                   </label>
                   <input
                     id="cc-number-input"
-                    v-model="cardNumber"
+                    :value="cardNumber"
                     name="cc-number"
                     type="text"
                     inputmode="numeric"
                     autocomplete="cc-number"
                     maxlength="19"
                     required
-                    placeholder="4532 0000 1111 2222"
+                    placeholder="0000 0000 0000 0000"
                     class="w-full text-xs font-mono px-3.5 py-2.5 rounded-xl bg-[#F7F4EE] border border-[#D6CFC0] focus:outline-none focus:ring-1 focus:ring-[#0B3C5D]"
+                    @input="formatCardNumberInput"
                   />
                 </div>
 
@@ -1032,7 +1079,7 @@ onMounted(() => {
                     type="text"
                     autocomplete="cc-name"
                     required
-                    placeholder="MARINA C NAVEGANTE"
+                    placeholder="NOME COMO ESTÁ NO CARTÃO"
                     class="w-full text-xs uppercase px-3.5 py-2.5 rounded-xl bg-[#F7F4EE] border border-[#D6CFC0] focus:outline-none focus:ring-1 focus:ring-[#0B3C5D]"
                   />
                 </div>
@@ -1044,15 +1091,16 @@ onMounted(() => {
                     </label>
                     <input
                       id="cc-expiry-input"
-                      v-model="cardExpiry"
+                      :value="cardExpiry"
                       name="cc-exp"
                       type="text"
                       inputmode="numeric"
                       autocomplete="cc-exp"
                       maxlength="5"
                       required
-                      placeholder="12/29"
+                      placeholder="MM/AA"
                       class="w-full text-xs font-mono px-3.5 py-2.5 rounded-xl bg-[#F7F4EE] border border-[#D6CFC0] focus:outline-none"
+                      @input="formatCardExpiryInput"
                     />
                   </div>
 
@@ -1069,7 +1117,7 @@ onMounted(() => {
                       autocomplete="cc-csc"
                       maxlength="4"
                       required
-                      placeholder="789"
+                      placeholder="123"
                       class="w-full text-xs font-mono px-3.5 py-2.5 rounded-xl bg-[#F7F4EE] border border-[#D6CFC0] focus:outline-none"
                       @focus="isCardFlipped = true"
                       @blur="isCardFlipped = false"
@@ -1090,6 +1138,8 @@ onMounted(() => {
                     <option value="1">1x de R$ {{ finalTotal.toFixed(2).replace('.', ',') }} (sem juros)</option>
                     <option value="2">2x de R$ {{ (finalTotal / 2).toFixed(2).replace('.', ',') }} (sem juros)</option>
                     <option value="3">3x de R$ {{ (finalTotal / 3).toFixed(2).replace('.', ',') }} (sem juros)</option>
+                    <option value="4">4x de R$ {{ (finalTotal / 4).toFixed(2).replace('.', ',') }} (sem juros)</option>
+                    <option value="5">5x de R$ {{ (finalTotal / 5).toFixed(2).replace('.', ',') }} (sem juros)</option>
                     <option value="6">6x de R$ {{ (finalTotal / 6).toFixed(2).replace('.', ',') }} (sem juros)</option>
                   </select>
                 </div>
@@ -1099,7 +1149,7 @@ onMounted(() => {
                 <button
                   type="button"
                   class="px-5 py-3 rounded-full border border-[#D6CFC0] text-xs font-bold text-[#5A738E] hover:text-[#0A2B42] inline-flex items-center gap-1.5 cursor-pointer"
-                  @click="goToStep(3)"
+                  @click="goToStep(2)"
                 >
                   <ArrowLeft :size="15" />
                   <span>Voltar</span>
@@ -1115,10 +1165,10 @@ onMounted(() => {
               </div>
             </form>
 
-            <div v-else-if="paymentMethod === 'PIX'" class="space-y-6">
+            <div v-else-if="paymentMethod === 'PIX'" class="space-y-6 pt-4 border-t border-[#E6E1D6]">
               <div class="p-6 bg-[#F7F4EE] rounded-3xl border border-[#E6E1D6] text-center space-y-4">
-                <span class="text-xs font-bold text-[#0B3C5D] uppercase tracking-wider block">
-                  QR Code Pix Instantâneo
+                <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider block">
+                  QR Code Pix Instantâneo · {{ PIX_DISCOUNT_PERCENT }}% OFF Aplicado
                 </span>
                 <div class="w-44 h-44 bg-white p-3 rounded-2xl mx-auto border border-[#D6CFC0] shadow-md flex items-center justify-center">
                   <svg viewBox="0 0 100 100" class="w-full h-full text-[#0A2B42] fill-current">
@@ -1150,7 +1200,7 @@ onMounted(() => {
                 <button
                   type="button"
                   class="px-5 py-3 rounded-full border border-[#D6CFC0] text-xs font-bold text-[#5A738E] hover:text-[#0A2B42] inline-flex items-center gap-1.5 cursor-pointer"
-                  @click="goToStep(3)"
+                  @click="goToStep(2)"
                 >
                   <ArrowLeft :size="15" />
                   <span>Voltar</span>
@@ -1166,7 +1216,7 @@ onMounted(() => {
               </div>
             </div>
 
-            <div v-else class="space-y-6">
+            <div v-else class="space-y-6 pt-4 border-t border-[#E6E1D6]">
               <div class="p-6 bg-[#F7F4EE] rounded-3xl border border-[#E6E1D6] text-center space-y-3">
                 <span class="text-xs font-bold text-[#0B3C5D] uppercase tracking-wider block">
                   Boleto Bancário Registrado
@@ -1181,7 +1231,7 @@ onMounted(() => {
                 <button
                   type="button"
                   class="px-5 py-3 rounded-full border border-[#D6CFC0] text-xs font-bold text-[#5A738E] hover:text-[#0A2B42] inline-flex items-center gap-1.5 cursor-pointer"
-                  @click="goToStep(3)"
+                  @click="goToStep(2)"
                 >
                   <ArrowLeft :size="15" />
                   <span>Voltar</span>
@@ -1284,7 +1334,7 @@ onMounted(() => {
                 Itens do Pedido
               </h2>
               <div
-                v-for="item in activeOrderForDisplay.items"
+                v-for="item in checkoutItems"
                 :key="item.id"
                 class="p-3.5 rounded-2xl bg-[#F7F4EE] border border-[#E6E1D6] flex items-center justify-between gap-3"
               >
@@ -1330,7 +1380,7 @@ onMounted(() => {
               <button
                 type="button"
                 class="w-full sm:w-auto px-5 py-3 rounded-full border border-[#D6CFC0] text-xs font-bold text-[#5A738E] hover:text-[#0A2B42] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                @click="goToStep(4)"
+                @click="goToStep(3)"
               >
                 <ArrowLeft :size="15" />
                 <span>Voltar</span>
@@ -1379,7 +1429,7 @@ onMounted(() => {
 
             <div class="space-y-3 max-h-64 overflow-y-auto pr-1">
               <div
-                v-for="item in activeOrderForDisplay.items"
+                v-for="item in checkoutItems"
                 :key="item.id"
                 class="flex items-center gap-3 p-2.5 rounded-xl bg-[#F7F4EE] border border-[#EBE7DE]"
               >
@@ -1432,20 +1482,25 @@ onMounted(() => {
               <div class="flex justify-between">
                 <span>Subtotal</span>
                 <span class="font-bold text-[#0A2B42]">
-                  R$ {{ (cartStore.subtotal || activeOrderForDisplay.subtotal).toFixed(2).replace('.', ',') }}
+                  R$ {{ cartStore.subtotal.toFixed(2).replace('.', ',') }}
                 </span>
               </div>
 
-              <div class="flex justify-between">
-                <span>Frete ({{ selectedShipping?.name || 'PAC Protegido' }})</span>
-                <span class="font-bold text-[#0B3C5D]">
-                  R$ {{ shippingAmount.toFixed(2).replace('.', ',') }}
+              <div class="flex justify-between gap-2">
+                <span class="truncate">Frete · {{ selectedShipping?.name || 'PAC Protegido' }}</span>
+                <span class="font-bold flex-shrink-0" :class="shippingAmount === 0 ? 'text-emerald-700' : 'text-[#0B3C5D]'">
+                  {{ shippingAmount === 0 ? 'Grátis' : `R$ ${shippingAmount.toFixed(2).replace('.', ',')}` }}
                 </span>
               </div>
 
               <div v-if="isCouponApplied" class="flex justify-between text-[#E86A58] font-bold">
                 <span>Desconto Cupom (10%)</span>
-                <span>- R$ {{ discountAmount.toFixed(2).replace('.', ',') }}</span>
+                <span>- R$ {{ couponDiscountAmount.toFixed(2).replace('.', ',') }}</span>
+              </div>
+
+              <div v-if="pixDiscountAmount > 0" class="flex justify-between text-emerald-700 font-bold">
+                <span>Desconto Pix ({{ PIX_DISCOUNT_PERCENT }}% OFF)</span>
+                <span>- R$ {{ pixDiscountAmount.toFixed(2).replace('.', ',') }}</span>
               </div>
 
               <div class="flex justify-between text-sm font-bold text-[#0A2B42] pt-3 border-t border-[#E6E1D6]">

@@ -40,9 +40,9 @@ export const mockAccessories: Product[] = [
       collectionDate: '2025'
     },
     story: 'Esculpida em madeira nobre de reaproveitamento, garante que sua garrafa de memórias se torne o centro das atenções na estante.',
-    bottleImage: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/accessories/suporte-madeira.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/accessories/suporte-madeira.jpg',
       secondary: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80'
@@ -88,9 +88,9 @@ export const mockAccessories: Product[] = [
       collectionDate: '2025'
     },
     story: 'Criada para quem deseja presentear alguém especial com toda a magia de uma garrafa resgatada do mar.',
-    bottleImage: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/accessories/caixa-pinho.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/accessories/caixa-pinho.jpg',
       secondary: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80'
@@ -136,9 +136,9 @@ export const mockAccessories: Product[] = [
       collectionDate: '2025'
     },
     story: 'Transforme sua garrafa em um abajur poético à noite. Os reflexos da água e dos corais dançam suavemente no ambiente.',
-    bottleImage: 'https://images.unsplash.com/photo-1517991104123-1d56a6e81ed9?auto=format&fit=crop&w=600&q=80',
+    bottleImage: '/images/accessories/base-led.jpg',
     images: {
-      primary: 'https://images.unsplash.com/photo-1517991104123-1d56a6e81ed9?auto=format&fit=crop&w=800&q=80',
+      primary: '/images/accessories/base-led.jpg',
       secondary: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=80',
       sensory: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80',
       labelCloseup: 'https://images.unsplash.com/photo-1517991104123-1d56a6e81ed9?auto=format&fit=crop&w=800&q=80'

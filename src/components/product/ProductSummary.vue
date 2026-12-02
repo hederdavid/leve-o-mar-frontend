@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { Product } from '@/types/product'
-import { useCartStore } from '@/stores/cart'
+import { useCartStore, FREE_SHIPPING_THRESHOLD, PIX_DISCOUNT_PERCENT } from '@/stores/cart'
 import { useWishlistStore } from '@/stores/wishlist'
 import { orderService, type ShippingCalculationResult } from '@/services/orderService'
 import {
@@ -35,6 +35,7 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
+const router = useRouter()
 const cartStore = useCartStore()
 const wishlistStore = useWishlistStore()
 
@@ -130,8 +131,8 @@ function decrement() {
   }
 }
 
-function handleAddToCart() {
-  cartStore.addItem(props.product, {
+function buildCustomization() {
+  return {
     giftMessage: isCustomGift.value ? giftMessage.value : undefined,
     dedicationText: isCustomGift.value ? giftMessage.value : undefined,
     recipientName: isCustomGift.value ? recipientName.value : undefined,
@@ -140,12 +141,22 @@ function handleAddToCart() {
     waxSealColor: selectedSealColor.value,
     fontStyle: selectedFontStyle.value,
     includeCollectorCertificate: true
-  })
+  }
+}
+
+function handleAddToCart() {
+  cartStore.addItem(props.product, buildCustomization(), quantity.value)
+}
+
+function handleBuyNow() {
+  cartStore.addItem(props.product, buildCustomization(), quantity.value)
+  cartStore.closeDrawer()
+  router.push('/checkout')
 }
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     
     <!-- Tag da Categoria & Coordenadas -->
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -184,21 +195,19 @@ function handleAddToCart() {
       </button>
     </div>
 
-    <!-- Destaque da Água do Mar & Rolha -->
-    <div class="p-4 rounded-2xl bg-white border border-[#E6E1D6] shadow-sm space-y-2">
+    <div class="p-3.5 rounded-2xl bg-white border border-[#E6E1D6] shadow-sm space-y-1.5">
       <div class="flex items-center gap-2 text-xs font-bold text-[#0A2B42]">
-        <Droplet :size="15" class="text-[#05BFDB] fill-[#05BFDB]/20" />
+        <Droplet :size="15" class="text-[#05BFDB] fill-[#05BFDB]/20 flex-shrink-0" />
         <span>Água do Mar Capturada:</span>
         <span class="font-normal text-[#5A738E]">{{ product.tagline }}</span>
       </div>
       <div class="flex items-center gap-2 text-xs text-[#5A738E]">
-        <Sparkles :size="14" class="text-[#D97706]" />
+        <Sparkles :size="14" class="text-[#D97706] flex-shrink-0" />
         <span>Frasco {{ product.volume }} em {{ product.glassFinish }} com rolha de cortiça selada.</span>
       </div>
     </div>
 
-    <!-- Preço & Parcelamento -->
-    <div class="pt-2">
+    <div class="pt-1 space-y-1">
       <div class="flex items-baseline gap-3">
         <span class="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#0A2B42]">
           R$ {{ product.price.toFixed(2).replace('.', ',') }}
@@ -206,9 +215,18 @@ function handleAddToCart() {
         <span v-if="product.originalPrice" class="text-sm text-[#5A738E] line-through">
           R$ {{ product.originalPrice.toFixed(2).replace('.', ',') }}
         </span>
+        <span
+          v-if="product.originalPrice && product.originalPrice > product.price"
+          class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+        >
+          -{{ Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100) }}%
+        </span>
       </div>
-      <p class="text-xs text-[#5A738E] mt-1">
-        ou em até <strong>3x de R$ {{ (product.price / 3).toFixed(2).replace('.', ',') }}</strong> sem juros no cartão
+      <p class="text-xs text-[#5A738E]">
+        ou em até <strong>6x de R$ {{ (product.price / 6).toFixed(2).replace('.', ',') }}</strong> sem juros no cartão
+      </p>
+      <p class="text-xs font-semibold text-emerald-700">
+        R$ {{ (product.price * (1 - PIX_DISCOUNT_PERCENT / 100)).toFixed(2).replace('.', ',') }} à vista no Pix ({{ PIX_DISCOUNT_PERCENT }}% OFF)
       </p>
     </div>
 
@@ -375,15 +393,22 @@ function handleAddToCart() {
         </button>
       </div>
 
-      <!-- Botão Adicionar ao Carrinho & Favoritar -->
       <div class="flex-1 flex gap-2">
         <button
           type="button"
-          class="flex-1 py-3.5 px-6 rounded-full bg-[#0B3C5D] hover:bg-[#0A2B42] text-white font-bold text-sm shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+          class="flex-1 py-3.5 px-5 rounded-full bg-[#0B3C5D] hover:bg-[#0A2B42] text-white font-bold text-xs sm:text-sm shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
           @click="handleAddToCart"
         >
-          <ShoppingBag :size="18" />
-          <span>Adicionar às Minhas Aventuras</span>
+          <ShoppingBag :size="17" />
+          <span>Adicionar ao Carrinho</span>
+        </button>
+
+        <button
+          type="button"
+          class="py-3.5 px-5 rounded-full bg-[#E86A58] hover:bg-[#d45947] text-white font-bold text-xs sm:text-sm shadow-lg transition-all active:scale-95 flex items-center justify-center cursor-pointer flex-shrink-0"
+          @click="handleBuyNow"
+        >
+          Comprar Agora
         </button>
 
         <button
@@ -475,8 +500,16 @@ function handleAddToCart() {
               <div class="font-bold text-[#0A2B42]">{{ opt.name }}</div>
               <div class="text-[10px] text-[#5A738E]">{{ opt.carrier }} · Chega em até {{ opt.estimatedDays }} dias úteis</div>
             </div>
-            <div class="text-right font-bold text-[#0B3C5D]">
-              R$ {{ opt.price.toFixed(2).replace('.', ',') }}
+            <div class="text-right font-bold">
+              <template v-if="product.price * quantity >= FREE_SHIPPING_THRESHOLD && opt.id.toLowerCase().includes('pac')">
+                <span class="text-[10px] text-[#5A738E] line-through block">
+                  R$ {{ opt.price.toFixed(2).replace('.', ',') }}
+                </span>
+                <span class="text-emerald-700">Grátis</span>
+              </template>
+              <span v-else class="text-[#0B3C5D]">
+                R$ {{ opt.price.toFixed(2).replace('.', ',') }}
+              </span>
             </div>
           </div>
         </div>

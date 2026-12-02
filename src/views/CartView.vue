@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { useCartStore } from '@/stores/cart'
+import { useCartStore, FREE_SHIPPING_THRESHOLD } from '@/stores/cart'
 import { mockAccessories } from '@/mocks/accessories'
-import { mockProducts } from '@/mocks/products'
 import { orderService, type ShippingCalculationResult } from '@/services/orderService'
 import type { Product } from '@/types/product'
 import type { ShippingOption } from '@/types/cart'
@@ -36,7 +35,7 @@ const router = useRouter()
 const cartStore = useCartStore()
 
 const isSearchOpen = ref(false)
-const cepInput = ref(cartStore.shippingCep || '40140-130')
+const cepInput = ref(cartStore.shippingCep || '')
 const isCalculatingShipping = ref(false)
 const shippingResult = ref<ShippingCalculationResult | null>(null)
 const shippingError = ref<string | null>(null)
@@ -48,8 +47,6 @@ const isCouponApplied = ref(
     cartStore.couponCode.trim().toUpperCase() === 'LEVEOMAR'
 )
 
-const FREE_SHIPPING_THRESHOLD = 79.9
-
 const freeShippingProgress = computed(() =>
   Math.min(100, Math.round((cartStore.subtotal / FREE_SHIPPING_THRESHOLD) * 100))
 )
@@ -58,14 +55,14 @@ const remainingForFreeShipping = computed(() =>
   Math.max(0, FREE_SHIPPING_THRESHOLD - cartStore.subtotal)
 )
 
-const hasFreeShipping = computed(() => cartStore.subtotal >= FREE_SHIPPING_THRESHOLD)
+const hasFreeShipping = computed(() => cartStore.hasFreeShipping)
 
 const discountAmount = computed(() => {
   if (!isCouponApplied.value) return 0
   return (cartStore.subtotal * 10) / 100
 })
 
-const shippingAmount = computed(() => cartStore.selectedShipping?.price || 0)
+const shippingAmount = computed(() => cartStore.getEffectiveShippingPrice(cartStore.selectedShipping))
 
 const finalTotal = computed(() =>
   Math.max(0, cartStore.subtotal + shippingAmount.value - discountAmount.value)
@@ -130,30 +127,14 @@ function handleAddAccessory(acc: Product) {
   cartStore.closeDrawer()
 }
 
-function addSampleBottleIfEmpty() {
-  const sample = mockProducts[1] || mockProducts[0]
-  if (sample) {
-    cartStore.addItem(sample, {
-      glassType: 'Fosco Sea Glass',
-      corkType: 'Rolha de Cortiça com Lacre Dourado Solar',
-      recipientName: 'Para Marina Costa Navegante',
-      giftMessage: 'Que a calmaria das águas de Fernando de Noronha acompanhe cada novo dia.',
-      dedicationText: 'Que a calmaria das águas de Fernando de Noronha acompanhe cada novo dia.',
-      includeCollectorCertificate: true
-    })
-    cartStore.closeDrawer()
-  }
-}
-
 watch(
   () => route.query.frete,
   (frete) => {
     if (frete === '1' || frete === 'true') {
       isShippingHighlighted.value = true
-      if (!cepInput.value) {
-        cepInput.value = '40140-130'
+      if (cepInput.value.replace(/\D/g, '').length === 8) {
+        handleCalculateShipping()
       }
-      handleCalculateShipping()
     } else {
       isShippingHighlighted.value = false
     }
@@ -162,7 +143,7 @@ watch(
 )
 
 onMounted(() => {
-  if (cartStore.selectedShipping && !shippingResult.value) {
+  if (cartStore.selectedShipping && cepInput.value.replace(/\D/g, '').length === 8 && !shippingResult.value) {
     handleCalculateShipping()
   }
 })
@@ -214,7 +195,7 @@ onMounted(() => {
         <div class="space-y-1">
           <h2 class="font-serif-editorial text-2xl font-bold text-[#0A2B42]">Seu carrinho está vazio</h2>
           <p class="text-xs sm:text-sm text-[#5A738E]">
-            Escolha uma praia do nosso catálogo ou adicione uma garrafa personalizada de demonstração.
+            Explore nosso catálogo de praias brasileiras ou personalize um rótulo exclusivo para começar sua coleção.
           </p>
         </div>
         <div class="flex flex-wrap justify-center gap-3 pt-2">
@@ -224,13 +205,12 @@ onMounted(() => {
           >
             Explorar Catálogo de Praias
           </RouterLink>
-          <button
-            type="button"
-            class="px-6 py-3 bg-[#F7F4EE] hover:bg-[#EBE7DE] text-[#0A2B42] border border-[#D6CFC0] text-xs font-bold rounded-full transition-all cursor-pointer"
-            @click="addSampleBottleIfEmpty"
+          <RouterLink
+            to="/personalizar"
+            class="px-6 py-3 bg-[#F7F4EE] hover:bg-[#EBE7DE] text-[#0A2B42] border border-[#D6CFC0] text-xs font-bold rounded-full transition-all"
           >
-            Inserir Garrafa Exemplo na Sacola
-          </button>
+            Personalizar Garrafa
+          </RouterLink>
         </div>
       </div>
 
@@ -242,12 +222,12 @@ onMounted(() => {
                 <Truck :size="15" class="text-[#0B3C5D]" />
                 <span>
                   Faltam <strong>R$ {{ remainingForFreeShipping.toFixed(2).replace('.', ',') }}</strong> para desbloquear
-                  <strong>Benefício de Embalagem & Seguro VIP</strong>
+                  <strong>Frete Grátis (PAC Protegido)</strong>
                 </span>
               </span>
               <span v-else class="flex items-center gap-1.5 text-[#0B3C5D] font-bold">
                 <CheckCircle2 :size="15" class="text-emerald-600" />
-                <span>Meta atingida! Embalagem Antiimpacto de Vidro e Certificado Inclusos.</span>
+                <span>Frete Grátis com Seguro Vidro (PAC Protegido) desbloqueado!</span>
               </span>
               <span class="text-xs font-mono font-bold text-[#5A738E]">{{ freeShippingProgress }}%</span>
             </div>
@@ -419,13 +399,9 @@ onMounted(() => {
                 </h2>
               </div>
 
-              <button
-                type="button"
-                class="text-[11px] font-semibold text-[#0B3C5D] hover:underline cursor-pointer"
-                @click="cepInput = '40140-130'; handleCalculateShipping()"
-              >
-                Usar CEP principal (40140-130)
-              </button>
+              <span v-if="hasFreeShipping" class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                PAC Grátis Ativo
+              </span>
             </div>
 
             <form class="space-y-3" @submit.prevent="handleCalculateShipping">
@@ -503,9 +479,17 @@ onMounted(() => {
                       </span>
                     </div>
                   </div>
-                  <span class="text-xs font-bold text-[#0B3C5D] ml-2">
-                    R$ {{ opt.price.toFixed(2).replace('.', ',') }}
-                  </span>
+                  <div class="text-right ml-2">
+                    <template v-if="cartStore.isFreeShippingOption(opt)">
+                      <span class="text-[10px] text-[#5A738E] line-through block">
+                        R$ {{ opt.price.toFixed(2).replace('.', ',') }}
+                      </span>
+                      <span class="text-xs font-extrabold text-emerald-700">Grátis</span>
+                    </template>
+                    <span v-else class="text-xs font-bold text-[#0B3C5D]">
+                      R$ {{ opt.price.toFixed(2).replace('.', ',') }}
+                    </span>
+                  </div>
                 </label>
               </fieldset>
 
@@ -562,10 +546,12 @@ onMounted(() => {
 
               <div class="flex justify-between">
                 <span>Frete com Seguro Vidro</span>
-                <span class="font-bold text-[#0B3C5D]">
+                <span class="font-bold" :class="cartStore.selectedShipping && shippingAmount === 0 ? 'text-emerald-700' : 'text-[#0B3C5D]'">
                   {{
                     cartStore.selectedShipping
-                      ? `R$ ${cartStore.selectedShipping.price.toFixed(2).replace('.', ',')} (${cartStore.selectedShipping.estimatedDays} dias úteis)`
+                      ? shippingAmount === 0
+                        ? `Grátis (${cartStore.selectedShipping.estimatedDays} dias úteis)`
+                        : `R$ ${shippingAmount.toFixed(2).replace('.', ',')} (${cartStore.selectedShipping.estimatedDays} dias úteis)`
                       : 'Calcule acima'
                   }}
                 </span>
@@ -578,9 +564,14 @@ onMounted(() => {
 
               <div class="flex justify-between text-sm font-bold text-[#0A2B42] pt-3 border-t border-[#E6E1D6]">
                 <span>Total Estimado</span>
-                <span class="font-serif-editorial text-2xl font-extrabold text-[#0B3C5D]">
-                  R$ {{ finalTotal.toFixed(2).replace('.', ',') }}
-                </span>
+                <div class="text-right">
+                  <span class="font-serif-editorial text-2xl font-extrabold text-[#0B3C5D] block">
+                    R$ {{ finalTotal.toFixed(2).replace('.', ',') }}
+                  </span>
+                  <span class="text-[11px] font-semibold text-emerald-700 block">
+                    ou R$ {{ (finalTotal * 0.95).toFixed(2).replace('.', ',') }} no Pix (5% OFF)
+                  </span>
+                </div>
               </div>
             </div>
 

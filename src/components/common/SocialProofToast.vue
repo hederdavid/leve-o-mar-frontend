@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { CheckCircle2, ShieldCheck, X } from 'lucide-vue-next'
 
 interface ProofEvent {
@@ -66,14 +67,27 @@ const proofEvents: ProofEvent[] = [
   }
 ]
 
+const route = useRoute()
+const HIDDEN_ROUTES = ['/checkout', '/carrinho', '/login', '/cadastro', '/conta']
+
+const isHiddenRoute = computed(() => {
+  const currentPath = route?.path || (typeof window !== 'undefined' ? window.location.pathname : '')
+  return HIDDEN_ROUTES.some((prefix) => currentPath.startsWith(prefix))
+})
+
 const currentIndex = ref(0)
 const isVisible = ref(false)
 const isDismissed = ref(false)
 let displayTimer: ReturnType<typeof setTimeout> | null = null
 let intervalTimer: ReturnType<typeof setInterval> | null = null
 
+function isCookieBannerVisible(): boolean {
+  if (typeof document === 'undefined') return false
+  return Boolean(document.querySelector('[data-cookie-banner]'))
+}
+
 function showNext() {
-  if (isDismissed.value) return
+  if (isDismissed.value || isHiddenRoute.value || isCookieBannerVisible()) return
   isVisible.value = true
 
   displayTimer = setTimeout(() => {
@@ -117,7 +131,7 @@ onMounted(() => {
     leave-to-class="translate-y-8 opacity-0 scale-95"
   >
     <div
-      v-if="isVisible && !isDismissed && proofEvents[currentIndex]"
+      v-if="isVisible && !isDismissed && !isHiddenRoute && proofEvents[currentIndex]"
       class="fixed bottom-5 left-5 z-40 hidden sm:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-[#E6E1D6] p-3 rounded-2xl shadow-xl max-w-sm pointer-events-auto"
       role="status"
       aria-live="polite"

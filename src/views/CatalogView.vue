@@ -10,7 +10,7 @@ import FilterSidebar from '@/components/catalog/FilterSidebar.vue'
 import BottleVisual from '@/components/common/BottleVisual.vue'
 import SearchModal from '@/components/common/SearchModal.vue'
 import CartDrawer from '@/components/common/CartDrawer.vue'
-import { Plus, ArrowUpDown, Heart, ChevronRight, Home } from 'lucide-vue-next'
+import { Plus, ArrowUpDown, Heart, ChevronRight, Home, Star } from 'lucide-vue-next'
 
 const isSearchOpen = ref(false)
 const isLoading = ref(true)
@@ -163,9 +163,16 @@ onMounted(() => {
               <!-- Detalhes do Produto -->
               <div class="pt-4 border-t border-[#F0EDE4] flex flex-col justify-between flex-grow">
                 <div>
-                  <span class="text-[10px] font-bold tracking-widest text-[#D97706] uppercase block">
-                    {{ product.categoryTag }}
-                  </span>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold tracking-widest text-[#D97706] uppercase block">
+                      {{ product.categoryTag }}
+                    </span>
+                    <span class="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#0A2B42]">
+                      <Star :size="11" class="text-[#F59E0B] fill-[#F59E0B]" />
+                      <span>{{ product.rating.toFixed(1) }}</span>
+                      <span class="text-[#5A738E] font-normal">({{ product.reviewCount }})</span>
+                    </span>
+                  </div>
                   <router-link :to="`/produto/${product.slug}`">
                     <h3 class="font-serif-editorial text-lg font-bold text-[#0A2B42] mt-0.5 group-hover:text-[#0B3C5D] transition-colors">
                       {{ product.beachName }}
@@ -176,17 +183,27 @@ onMounted(() => {
                   </span>
                 </div>
 
-                <div class="flex items-center justify-between mt-4 pt-2 border-t border-[#F0EDE4]/60">
+                <div class="flex items-end justify-between mt-4 pt-3 border-t border-[#F0EDE4]/60 gap-2">
                   <div>
-                    <span class="text-[9px] font-semibold text-[#5A738E] uppercase block">A partir de</span>
-                    <span class="font-serif-editorial text-base font-bold text-[#0A2B42]">
+                    <div v-if="product.originalPrice && product.originalPrice > product.price" class="flex items-center gap-1.5">
+                      <span class="text-[10px] text-[#5A738E] line-through">
+                        R$ {{ product.originalPrice.toFixed(2).replace('.', ',') }}
+                      </span>
+                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                        -{{ Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100) }}%
+                      </span>
+                    </div>
+                    <span class="font-serif-editorial text-lg font-bold text-[#0A2B42] block leading-tight">
                       R$ {{ product.price.toFixed(2).replace('.', ',') }}
+                    </span>
+                    <span class="text-[10px] text-[#5A738E] block">
+                      6x de R$ {{ (product.price / 6).toFixed(2).replace('.', ',') }} s/ juros
                     </span>
                   </div>
 
                   <button
                     type="button"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B3C5D] hover:bg-[#0A2B42] text-white text-xs font-semibold shadow transition-all active:scale-95"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#0B3C5D] hover:bg-[#0A2B42] text-white text-xs font-semibold shadow transition-all active:scale-95 cursor-pointer flex-shrink-0"
                     @click="cartStore.addItem(product)"
                   >
                     <Plus :size="13" />

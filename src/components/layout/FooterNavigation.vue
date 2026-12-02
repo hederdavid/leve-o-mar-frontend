@@ -66,9 +66,9 @@ function handleSubscribe() {
           </h4>
           <ul class="space-y-2.5 text-xs text-white/70">
             <li><router-link to="/mapa" class="text-[#F59E0B] font-bold hover:text-white transition-colors">Mapa de Praias</router-link></li>
-            <li><router-link to="/colecao" class="hover:text-white transition-colors">Nordeste</router-link></li>
-            <li><router-link to="/colecao" class="hover:text-white transition-colors">Sul / Sudeste</router-link></li>
-            <li><router-link to="/colecao" class="hover:text-white transition-colors">Praias Paradisíacas</router-link></li>
+            <li><router-link to="/colecao?regiao=Nordeste" class="hover:text-white transition-colors">Nordeste</router-link></li>
+            <li><router-link to="/colecao?regiao=Sudeste" class="hover:text-white transition-colors">Sudeste</router-link></li>
+            <li><router-link to="/colecao?regiao=Sul" class="hover:text-white transition-colors">Sul</router-link></li>
             <li><router-link to="/personalizar" class="hover:text-white transition-colors">Personalizar Rótulo</router-link></li>
           </ul>
         </div>
@@ -94,8 +94,8 @@ function handleSubscribe() {
             <ul class="space-y-2.5 text-xs text-white/70">
               <li><router-link to="/rastreio" class="hover:text-white transition-colors">Rastrear Garrafa</router-link></li>
               <li><router-link to="/sobre#faq" class="hover:text-white transition-colors">FAQ</router-link></li>
-              <li><a href="#" class="hover:text-white transition-colors">Política de Trocas</a></li>
-              <li><a href="#" class="hover:text-white transition-colors">Contato</a></li>
+              <li><router-link to="/sobre" class="hover:text-white transition-colors">Política de Trocas</router-link></li>
+              <li><router-link to="/sobre#contato" class="hover:text-white transition-colors">Contato</router-link></li>
             </ul>
           </div>
 
@@ -132,7 +132,7 @@ function handleSubscribe() {
         </div>
 
         <div class="text-[11px]">
-          © 2025 Leve o Mar · Todos os direitos reservados
+          © 2026 Leve o Mar · Todos os direitos reservados
         </div>
       </div>
     </div>

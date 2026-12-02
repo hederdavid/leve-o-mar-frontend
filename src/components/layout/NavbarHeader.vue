@@ -38,9 +38,9 @@ const categories = [
   { name: 'Todas as Praias', path: '/colecao' },
   { name: 'Mapa de Destinos', path: '/mapa' },
   { name: 'Personalizar Rótulo', path: '/personalizar', highlight: true },
-  { name: 'Nordeste', path: '/colecao' },
-  { name: 'Sudeste', path: '/colecao' },
-  { name: 'Sul & Centro', path: '/colecao' },
+  { name: 'Nordeste', path: '/colecao?regiao=Nordeste' },
+  { name: 'Sudeste', path: '/colecao?regiao=Sudeste' },
+  { name: 'Sul', path: '/colecao?regiao=Sul' },
   { name: 'Rastrear Garrafa', path: '/rastreio' },
   { name: 'Nossa História', path: '/sobre' }
 ]
@@ -231,7 +231,7 @@ onUnmounted(() => {
             @click="cartStore.openDrawer"
           >
             <ShoppingBag :size="16" />
-            <span class="hidden sm:inline">Aventuras</span>
+            <span class="hidden sm:inline">Carrinho</span>
             <span
               v-if="cartStore.totalItemsCount > 0"
               class="px-1.5 py-0.2 bg-[#E86A58] text-white text-[10px] rounded-full font-extrabold animate-pulse"
