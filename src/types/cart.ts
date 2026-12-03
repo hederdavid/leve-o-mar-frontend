@@ -15,6 +15,7 @@ export interface CartItem {
   id: string
   product: Product
   quantity: number
+  isBundleItem?: boolean
   customization?: CartCustomization
   addedAt: string
 }

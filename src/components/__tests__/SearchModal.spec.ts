@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import SearchModal from '../common/SearchModal.vue'
+import { productService } from '@/services/productService'
+import { mockProducts } from '@/mocks/products'
 
 function createTestRouter() {
   return createRouter({
@@ -17,8 +19,24 @@ function createTestRouter() {
 
 describe('SearchModal.vue', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
     setActivePinia(createPinia())
     localStorage.clear()
+    vi.spyOn(productService, 'getBestSellers').mockResolvedValue(mockProducts.filter((p) => p.isBestSeller))
+    vi.spyOn(productService, 'getAll').mockImplementation(async (params) => {
+      const q = (params?.search || '').toLowerCase()
+      const filtered = mockProducts.filter(
+        (p) =>
+          p.beachName.toLowerCase().includes(q) ||
+          p.state.toLowerCase().includes(q) ||
+          p.city.toLowerCase().includes(q)
+      )
+      return { products: filtered, total: filtered.length }
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('renderiza elemento semântico <search> e filtra resultados com initialQuery (Tela 03)', async () => {
@@ -38,6 +56,9 @@ describe('SearchModal.vue', () => {
         }
       }
     })
+
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
 
     expect(wrapper.find('search').exists()).toBe(true)
     const input = wrapper.find('input[type="search"]')
@@ -63,6 +84,9 @@ describe('SearchModal.vue', () => {
         }
       }
     })
+
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
 
     expect(wrapper.text()).toContain('AtlantidaInexistente999')
   })

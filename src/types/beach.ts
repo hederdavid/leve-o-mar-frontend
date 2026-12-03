@@ -32,4 +32,5 @@ export interface Beach {
   galleryImages: string[]
   sensory: BeachSensoryTags
   featured: boolean
+  active?: boolean
 }

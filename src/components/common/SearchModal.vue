@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { mockProducts } from '@/mocks/products'
+import { productService } from '@/services/productService'
 import type { Product } from '@/types/product'
 import { useCartStore } from '@/stores/cart'
 import { Search as SearchIcon, X, Plus, TrendingUp, Compass, Sparkles, MapPin, ArrowRight } from 'lucide-vue-next'
@@ -21,14 +21,15 @@ const emit = defineEmits<{
 const searchQuery = ref(props.initialQuery || '')
 const searchInput = ref<HTMLInputElement | null>(null)
 const cartStore = useCartStore()
+const bestSellers = ref<Product[]>([])
 
 const trendingTags = [
   'Fernando de Noronha',
   'Maragogi',
   'Jericoacoara',
   'Arraial do Cabo',
-  'Ilhabela',
-  'Praia dos Carneiros'
+  'Baía do Sancho',
+  'Alter do Chão'
 ]
 
 const popularCollections = [
@@ -37,9 +38,7 @@ const popularCollections = [
   'Edição Limitada'
 ]
 
-const featuredDestinations = computed(() => {
-  return mockProducts.filter((p) => p.isBestSeller).slice(0, 3)
-})
+const featuredDestinations = computed(() => bestSellers.value.slice(0, 3))
 
 const searchResults = ref<Product[]>([])
 
@@ -49,30 +48,42 @@ function selectTag(tag: string) {
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
+async function runSearch(rawQuery: string) {
+  const q = rawQuery.trim()
+  if (!q) {
+    searchResults.value = []
+    return
+  }
+
+  try {
+    const normalized = q.toLowerCase()
+    const isLimited = normalized.includes('edição limitada') || normalized.includes('edicao limitada')
+    const res = await productService.getAll(
+      isLimited
+        ? { type: 'BOTTLE', isLimitedEdition: true }
+        : { type: 'BOTTLE', search: q }
+    )
+    searchResults.value = res.products
+    analytics.track('search_query', {
+      query: normalized,
+      resultsCount: res.products.length
+    })
+  } catch {
+    searchResults.value = []
+  }
+}
+
 watch(
   searchQuery,
   (query) => {
-    const q = query.trim().toLowerCase()
-    if (!q) {
+    if (!query.trim()) {
       searchResults.value = []
       return
     }
-    searchResults.value = mockProducts.filter(
-      (p) =>
-        p.beachName.toLowerCase().includes(q) ||
-        p.state.toLowerCase().includes(q) ||
-        p.city.toLowerCase().includes(q) ||
-        p.categoryTag.toLowerCase().includes(q) ||
-        p.waterType.toLowerCase().includes(q)
-    )
-
     if (searchTimer) clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
-      analytics.track('search_query', {
-        query: q,
-        resultsCount: searchResults.value.length
-      })
-    }, 400)
+      runSearch(query)
+    }, 200)
   },
   { immediate: true }
 )
@@ -83,6 +94,11 @@ watch(
     if (open) {
       if (props.initialQuery) {
         searchQuery.value = props.initialQuery
+      }
+      if (bestSellers.value.length === 0) {
+        productService.getBestSellers().then((list) => {
+          bestSellers.value = list
+        }).catch(() => {})
       }
       setTimeout(() => searchInput.value?.focus(), 100)
     } else if (!props.initialQuery) {

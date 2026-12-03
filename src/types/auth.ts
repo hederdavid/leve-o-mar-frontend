@@ -1,5 +1,7 @@
 import type { CustomerAddress } from './order'
 
+export type UserRole = 'CUSTOMER' | 'ADMIN'
+
 export interface UserBadge {
   id: string
   title: string
@@ -23,11 +25,17 @@ export interface User {
   phone?: string
   cpf?: string
   avatarUrl?: string
+  role?: UserRole
   createdAt: string
   collectorTier: CollectorTier
   beachesCount: number
   badges: UserBadge[]
   addresses: SavedAddress[]
+}
+
+export interface AuthResponse {
+  token: string
+  user: User
 }
 
 export interface AuthState {

@@ -80,9 +80,11 @@ function handleLogout() {
   router.push('/')
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (!authStore.isAuthenticated) {
     isAuthModalOpen.value = true
+  } else {
+    await Promise.all([authStore.refreshProfile(), ordersStore.fetchMyOrders()])
   }
 })
 </script>
@@ -114,7 +116,7 @@ onMounted(() => {
             class="w-full py-3 px-4 rounded-xl border border-[#0A2B42] text-[#0A2B42] text-xs font-semibold hover:bg-[#F7F4EE] transition-colors cursor-pointer"
             @click="authStore.loginAsDemo"
           >
-            Acesso Rápido Demo (Heder David)
+            Acesso Rápido Demo (Marina Costa)
           </button>
         </div>
       </div>

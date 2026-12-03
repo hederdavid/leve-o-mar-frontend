@@ -68,7 +68,7 @@ const proofEvents: ProofEvent[] = [
 ]
 
 const route = useRoute()
-const HIDDEN_ROUTES = ['/checkout', '/carrinho', '/login', '/cadastro', '/conta']
+const HIDDEN_ROUTES = ['/checkout', '/carrinho', '/login', '/cadastro', '/conta', '/admin']
 
 const isHiddenRoute = computed(() => {
   const currentPath = route?.path || (typeof window !== 'undefined' ? window.location.pathname : '')

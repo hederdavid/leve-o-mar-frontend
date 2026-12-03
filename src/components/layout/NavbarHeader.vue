@@ -17,7 +17,8 @@ import {
   Package,
   LogOut,
   MapPin,
-  ChevronDown
+  ChevronDown,
+  ShieldCheck
 } from 'lucide-vue-next'
 
 const emit = defineEmits<{
@@ -207,6 +208,16 @@ onUnmounted(() => {
                   >
                     <Heart :size="15" class="text-[#E86A58]" />
                     <span>Praias Desejadas</span>
+                  </RouterLink>
+
+                  <RouterLink
+                    v-if="authStore.isAdmin"
+                    to="/admin"
+                    class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-[#0B3C5D] bg-[#F7F4EE]/70 hover:bg-[#EAE5D9] transition-colors border-t border-[#F0EDE4]"
+                    @click="isUserMenuOpen = false"
+                  >
+                    <ShieldCheck :size="15" class="text-[#D97706]" />
+                    <span>Painel Administrativo</span>
                   </RouterLink>
                 </div>
 

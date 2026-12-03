@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { extractAuthError, validateRegisterFields } from '@/utils/authFormValidation'
 import NavbarHeader from '@/components/layout/NavbarHeader.vue'
 import FooterNavigation from '@/components/layout/FooterNavigation.vue'
-import { User as UserIcon, Mail, Phone, Lock, ArrowRight, Compass } from 'lucide-vue-next'
+import { User as UserIcon, Mail, Phone, Lock, ArrowRight, Compass, AlertCircle } from 'lucide-vue-next'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -15,18 +16,40 @@ const phone = ref('')
 const cpf = ref('')
 const password = ref('')
 const isLoading = ref(false)
+const formError = ref('')
+const fieldErrors = ref<Record<string, string>>({})
+
+watch([name, email, phone, cpf, password], () => {
+  if (formError.value || Object.keys(fieldErrors.value).length > 0) {
+    formError.value = ''
+    fieldErrors.value = {}
+  }
+})
 
 async function handleRegister() {
-  if (!name.value || !email.value) return
+  const validation = validateRegisterFields(name.value, email.value, password.value)
+  if (validation) {
+    formError.value = validation.message
+    fieldErrors.value = validation.fieldErrors
+    return
+  }
+
+  formError.value = ''
+  fieldErrors.value = {}
   isLoading.value = true
   try {
     await authStore.register({
-      name: name.value,
-      email: email.value,
+      name: name.value.trim(),
+      email: email.value.trim(),
+      password: password.value,
       phone: phone.value,
       cpf: cpf.value
     })
     router.push('/conta')
+  } catch (err: unknown) {
+    const parsed = extractAuthError(err, 'Não foi possível criar sua conta.')
+    formError.value = parsed.message
+    fieldErrors.value = parsed.fieldErrors
   } finally {
     isLoading.value = false
   }
@@ -49,7 +72,17 @@ async function handleRegister() {
           </p>
         </div>
 
-        <form class="space-y-4" @submit.prevent="handleRegister">
+        <form novalidate class="space-y-4" @submit.prevent="handleRegister">
+          <div
+            v-if="formError"
+            role="alert"
+            aria-live="assertive"
+            class="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-xs sm:text-sm flex items-start gap-2.5"
+          >
+            <AlertCircle :size="18" class="shrink-0 mt-0.5 text-red-600" />
+            <span class="font-medium">{{ formError }}</span>
+          </div>
+
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-[#0A2B42] mb-1.5">
               Nome Completo
@@ -61,9 +94,14 @@ async function handleRegister() {
                 type="text"
                 required
                 placeholder="Seu nome completo"
-                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border border-[#D9D3C7] rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                :aria-invalid="Boolean(fieldErrors.name)"
+                :class="fieldErrors.name ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
               />
             </div>
+            <p v-if="fieldErrors.name" class="mt-1 text-xs text-red-600 font-medium">
+              {{ fieldErrors.name }}
+            </p>
           </div>
 
           <div>
@@ -77,9 +115,14 @@ async function handleRegister() {
                 type="email"
                 required
                 placeholder="seuemail@exemplo.com"
-                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border border-[#D9D3C7] rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                :aria-invalid="Boolean(fieldErrors.email)"
+                :class="fieldErrors.email ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
               />
             </div>
+            <p v-if="fieldErrors.email" class="mt-1 text-xs text-red-600 font-medium">
+              {{ fieldErrors.email }}
+            </p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -121,9 +164,14 @@ async function handleRegister() {
                 type="password"
                 required
                 placeholder="Mínimo de 6 caracteres"
-                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border border-[#D9D3C7] rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                :aria-invalid="Boolean(fieldErrors.password)"
+                :class="fieldErrors.password ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
               />
             </div>
+            <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600 font-medium">
+              {{ fieldErrors.password }}
+            </p>
           </div>
 
           <button

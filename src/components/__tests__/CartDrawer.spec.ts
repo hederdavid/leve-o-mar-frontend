@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import CartDrawer from '../common/CartDrawer.vue'
 import { useCartStore } from '@/stores/cart'
+import { productService } from '@/services/productService'
 import { mockProducts } from '@/mocks/products'
+import { mockAccessories } from '@/mocks/accessories'
 
 function createTestRouter() {
   return createRouter({
@@ -21,6 +23,7 @@ describe('CartDrawer.vue', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
+    vi.spyOn(productService, 'getAccessories').mockResolvedValue(mockAccessories)
   })
 
   it('exibe confirmação de Produto Adicionado ao Carrinho (Tela 06) e permite ajustar quantidade com delta correto', async () => {

@@ -2,7 +2,8 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useCartStore, FREE_SHIPPING_THRESHOLD } from '@/stores/cart'
-import { mockAccessories } from '@/mocks/accessories'
+import { productService } from '@/services/productService'
+import { couponService } from '@/services/couponService'
 import { orderService, type ShippingCalculationResult } from '@/services/orderService'
 import type { Product } from '@/types/product'
 import type { ShippingOption } from '@/types/cart'
@@ -35,6 +36,7 @@ const router = useRouter()
 const cartStore = useCartStore()
 
 const isSearchOpen = ref(false)
+const accessories = ref<Product[]>([])
 const cepInput = ref(cartStore.shippingCep || '')
 const isCalculatingShipping = ref(false)
 const shippingResult = ref<ShippingCalculationResult | null>(null)
@@ -42,10 +44,8 @@ const shippingError = ref<string | null>(null)
 const isShippingHighlighted = ref(false)
 
 const couponInput = ref(cartStore.couponCode || '')
-const isCouponApplied = ref(
-  cartStore.couponCode.trim().toUpperCase() === 'MAR10' ||
-    cartStore.couponCode.trim().toUpperCase() === 'LEVEOMAR'
-)
+const discountPercent = ref(10)
+const isCouponApplied = ref(Boolean(cartStore.couponCode))
 
 const freeShippingProgress = computed(() =>
   Math.min(100, Math.round((cartStore.subtotal / FREE_SHIPPING_THRESHOLD) * 100))
@@ -59,7 +59,7 @@ const hasFreeShipping = computed(() => cartStore.hasFreeShipping)
 
 const discountAmount = computed(() => {
   if (!isCouponApplied.value) return 0
-  return (cartStore.subtotal * 10) / 100
+  return (cartStore.subtotal * discountPercent.value) / 100
 })
 
 const shippingAmount = computed(() => cartStore.getEffectiveShippingPrice(cartStore.selectedShipping))
@@ -107,14 +107,19 @@ function selectShippingOption(opt: ShippingOption) {
   toast.success(`Modalidade "${opt.name}" selecionada!`)
 }
 
-function applyCoupon() {
+async function applyCoupon() {
   const code = couponInput.value.trim().toUpperCase()
-  if (code === 'MAR10' || code === 'LEVEOMAR') {
+  if (!code) return
+  try {
+    const res = await couponService.validate(code, cartStore.subtotal)
+    discountPercent.value = res.discountPercent
     isCouponApplied.value = true
-    cartStore.couponCode = code
-    toast.success('Cupom de 10% OFF aplicado ao carrinho!')
-  } else {
-    toast.error('Cupom inválido. Utilize o código promocional MAR10.')
+    cartStore.couponCode = res.code
+    toast.success(`Cupom de ${res.discountPercent}% OFF aplicado ao carrinho!`)
+  } catch (err: unknown) {
+    isCouponApplied.value = false
+    cartStore.couponCode = ''
+    toast.error(err instanceof Error ? err.message : 'Cupom inválido. Utilize o código promocional MAR10.')
   }
 }
 
@@ -143,8 +148,21 @@ watch(
 )
 
 onMounted(() => {
+  productService.getAccessories().then((list) => {
+    accessories.value = list
+  }).catch(() => {})
   if (cartStore.selectedShipping && cepInput.value.replace(/\D/g, '').length === 8 && !shippingResult.value) {
     handleCalculateShipping()
+  }
+  if (cartStore.couponCode) {
+    couponService.validate(cartStore.couponCode, cartStore.subtotal)
+      .then((res) => {
+        discountPercent.value = res.discountPercent
+        isCouponApplied.value = true
+      })
+      .catch(() => {
+        isCouponApplied.value = false
+      })
   }
 })
 </script>
@@ -348,7 +366,7 @@ onMounted(() => {
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div
-                v-for="acc in mockAccessories"
+                v-for="acc in accessories"
                 :key="acc.id"
                 class="p-3 rounded-xl bg-[#F7F4EE] border border-[#E6E1D6] flex flex-col justify-between gap-2"
               >

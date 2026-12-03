@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { mockProducts } from '@/mocks/products'
+import { ref, computed, onMounted } from 'vue'
+import { productService } from '@/services/productService'
 import type { Product } from '@/types/product'
 import { useCartStore } from '@/stores/cart'
 import confetti from 'canvas-confetti'
@@ -12,24 +12,32 @@ import {
   ShoppingBag,
   Package,
   PenTool,
-  ShieldCheck,
-  CheckCircle2,
-  Check
+  ShieldCheck
 } from 'lucide-vue-next'
 import { analytics } from '@/services/analytics'
 
 const cartStore = useCartStore()
 
-// Pré-seleciona as duas primeiras praias populares para dar contexto imediato
-const selectedBottles = ref<(Product | null)[]>([
-  mockProducts[0] || null,
-  mockProducts[1] || null,
-  null
-])
+const availableProducts = ref<Product[]>([])
+const selectedBottles = ref<(Product | null)[]>([null, null, null])
 
 const bundleDedication = ref('')
 const activeSlotIndex = ref<number | null>(null)
 const isModalOpen = ref(false)
+
+onMounted(async () => {
+  try {
+    const res = await productService.getAll({ type: 'BOTTLE' })
+    availableProducts.value = res.products
+    selectedBottles.value = [
+      res.products[0] || null,
+      res.products[1] || null,
+      null
+    ]
+  } catch {
+    availableProducts.value = []
+  }
+})
 
 const isComplete = computed(() => {
   return selectedBottles.value.every((b) => b !== null)
@@ -75,11 +83,16 @@ function handleAddBundleToCart() {
         price: parseFloat((bottle.price * 0.85).toFixed(2))
       }
 
-      cartStore.addItem(discountedProduct, {
-        dedicationText: bundleDedication.value ? `${bundleDedication.value} (Frasco ${idx + 1}/3)` : undefined,
-        giftMessage: 'Trio do Litoral Brasileiro · 15% OFF Especial',
-        includeCollectorCertificate: true
-      })
+      cartStore.addItem(
+        discountedProduct,
+        {
+          dedicationText: bundleDedication.value ? `${bundleDedication.value} (Frasco ${idx + 1}/3)` : undefined,
+          giftMessage: 'Trio do Litoral Brasileiro · 15% OFF Especial',
+          includeCollectorCertificate: true
+        },
+        1,
+        true
+      )
     }
   })
 
@@ -321,7 +334,7 @@ function handleAddBundleToCart() {
 
           <div class="p-4 sm:p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div
-              v-for="product in mockProducts"
+              v-for="product in availableProducts"
               :key="product.id"
               class="flex items-center gap-3 p-3 bg-white rounded-xl border border-[#E6E1D6] hover:border-[#0B3C5D] transition-all cursor-pointer shadow-sm group"
               @click="selectBottle(product)"

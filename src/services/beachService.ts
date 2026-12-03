@@ -1,47 +1,34 @@
-import { mockBeaches } from '@/mocks/beaches'
 import type { Beach, BrazilianRegion } from '@/types/beach'
-import { delay } from './delay'
+import { apiRequest } from './api'
 
 export const beachService = {
   async getAll(): Promise<Beach[]> {
-    await delay(250)
-    return [...mockBeaches]
+    return apiRequest<Beach[]>('/beaches', { skipAuth: true })
   },
 
   async getFeatured(): Promise<Beach[]> {
-    await delay(200)
-    return mockBeaches.filter((b) => b.featured)
+    return apiRequest<Beach[]>('/beaches/featured', { skipAuth: true })
   },
 
   async getById(id: string): Promise<Beach> {
-    await delay(200)
-    const beach = mockBeaches.find((b) => b.id === id)
-    if (!beach) {
-      throw new Error(`Praia não encontrada com o ID: "${id}"`)
-    }
-    return { ...beach }
+    return apiRequest<Beach>(`/beaches/${encodeURIComponent(id)}`, { skipAuth: true })
   },
 
   async getBySlug(slug: string): Promise<Beach> {
-    await delay(200)
-    const beach = mockBeaches.find((b) => b.slug === slug)
-    if (!beach) {
-      throw new Error(`Praia não encontrada com o slug: "${slug}"`)
-    }
-    return { ...beach }
+    return apiRequest<Beach>(`/beaches/slug/${encodeURIComponent(slug)}`, { skipAuth: true })
   },
 
   async getByRegion(region: BrazilianRegion): Promise<Beach[]> {
-    await delay(200)
-    return mockBeaches.filter((b) => b.region === region)
+    const all = await this.getAll()
+    return all.filter((b) => b.region === region)
   },
 
   async search(query: string): Promise<Beach[]> {
-    await delay(250)
+    const all = await this.getAll()
     const q = query.trim().toLowerCase()
-    if (!q) return [...mockBeaches]
+    if (!q) return all
 
-    return mockBeaches.filter(
+    return all.filter(
       (b) =>
         b.name.toLowerCase().includes(q) ||
         b.city.toLowerCase().includes(q) ||

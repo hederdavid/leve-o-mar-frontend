@@ -4,6 +4,8 @@ export type BottleVolume = '250ml' | '500ml' | '750ml'
 
 export type GlassFinish = 'Vidro Cristalino Lapidado' | 'Vidro Fosco Sea Glass' | 'Vidro Âmbar Costeiro'
 
+export type ProductType = 'BOTTLE' | 'ACCESSORY'
+
 export interface SensoryNotes {
   top: string
   heart: string
@@ -20,14 +22,15 @@ export interface SandDetails {
 export interface Product {
   id: string
   beachId: string
+  productType?: ProductType
   beachName: string
   city: string
   state: string
   uf: string
   region: BrazilianRegion
   waterType: WaterType
-  categoryTag: string // ex: "PISCINAS NATURAIS", "DUNAS E LAGOAS", "PARAÍSO INTOCADO"
-  highlightTag: string // ex: "✦ Galvão dos Corais", "✦ Paraíso sem Carros"
+  categoryTag: string
+  highlightTag: string
   coordinates: GeoCoordinates
   name: string
   slug: string
@@ -60,9 +63,11 @@ export interface Product {
     diameterCm: number
     weightGrams: number
   }
+  active?: boolean
 }
 
 export interface ProductFilterParams {
+  type?: ProductType
   category?: string
   region?: BrazilianRegion
   waterType?: WaterType

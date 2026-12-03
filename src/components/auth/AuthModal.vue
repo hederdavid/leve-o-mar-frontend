@@ -2,6 +2,11 @@
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import {
+  extractAuthError,
+  validateLoginFields,
+  validateRegisterFields
+} from '@/utils/authFormValidation'
+import {
   X,
   Mail,
   Lock,
@@ -10,7 +15,8 @@ import {
   Compass,
   ArrowRight,
   ShieldCheck,
-  CheckCircle2
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-vue-next'
 
 interface Props {
@@ -31,6 +37,8 @@ const authStore = useAuthStore()
 
 const currentMode = ref<'login' | 'register'>('login')
 const isLoading = ref(false)
+const formError = ref('')
+const fieldErrors = ref<Record<string, string>>({})
 
 const loginEmail = ref('')
 const loginPassword = ref('')
@@ -41,50 +49,97 @@ const registerPhone = ref('')
 const registerCpf = ref('')
 const registerPassword = ref('')
 
+function clearErrors() {
+  formError.value = ''
+  fieldErrors.value = {}
+}
+
+watch([loginEmail, loginPassword, registerName, registerEmail, registerPhone, registerCpf, registerPassword], () => {
+  if (formError.value || Object.keys(fieldErrors.value).length > 0) {
+    clearErrors()
+  }
+})
+
+watch(currentMode, () => {
+  clearErrors()
+})
+
 watch(
   () => props.isOpen,
   (val) => {
     if (val) {
       currentMode.value = props.initialMode
+      clearErrors()
     }
   }
 )
 
 async function handleLogin() {
-  if (!loginEmail.value) return
+  const validation = validateLoginFields(loginEmail.value, loginPassword.value)
+  if (validation) {
+    formError.value = validation.message
+    fieldErrors.value = validation.fieldErrors
+    return
+  }
+
+  clearErrors()
   isLoading.value = true
   try {
-    await authStore.login(loginEmail.value, loginPassword.value)
+    await authStore.login(loginEmail.value.trim(), loginPassword.value)
     emit('success')
     emit('close')
+  } catch (err: unknown) {
+    const parsed = extractAuthError(err, 'E-mail ou senha inválidos.')
+    formError.value = parsed.message
+    fieldErrors.value = parsed.fieldErrors
   } finally {
     isLoading.value = false
   }
 }
 
 async function handleDemoLogin() {
+  clearErrors()
   isLoading.value = true
   try {
     await authStore.loginAsDemo()
     emit('success')
     emit('close')
+  } catch (err: unknown) {
+    const parsed = extractAuthError(err, 'Não foi possível entrar no modo de demonstração.')
+    formError.value = parsed.message
   } finally {
     isLoading.value = false
   }
 }
 
 async function handleRegister() {
-  if (!registerName.value || !registerEmail.value) return
+  const validation = validateRegisterFields(
+    registerName.value,
+    registerEmail.value,
+    registerPassword.value
+  )
+  if (validation) {
+    formError.value = validation.message
+    fieldErrors.value = validation.fieldErrors
+    return
+  }
+
+  clearErrors()
   isLoading.value = true
   try {
     await authStore.register({
-      name: registerName.value,
-      email: registerEmail.value,
+      name: registerName.value.trim(),
+      email: registerEmail.value.trim(),
+      password: registerPassword.value,
       phone: registerPhone.value,
       cpf: registerCpf.value
     })
     emit('success')
     emit('close')
+  } catch (err: unknown) {
+    const parsed = extractAuthError(err, 'Não foi possível criar sua conta.')
+    formError.value = parsed.message
+    fieldErrors.value = parsed.fieldErrors
   } finally {
     isLoading.value = false
   }
@@ -176,7 +231,17 @@ onUnmounted(() => {
         </div>
 
         <div class="px-6 py-4 sm:px-8 sm:py-5 overflow-y-auto flex-grow">
-          <form v-if="currentMode === 'login'" class="space-y-3.5" @submit.prevent="handleLogin">
+          <div
+            v-if="formError"
+            role="alert"
+            aria-live="assertive"
+            class="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-xs sm:text-sm flex items-start gap-2.5"
+          >
+            <AlertCircle :size="18" class="shrink-0 mt-0.5 text-red-600" />
+            <span class="font-medium">{{ formError }}</span>
+          </div>
+
+          <form v-if="currentMode === 'login'" novalidate class="space-y-3.5" @submit.prevent="handleLogin">
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-[#0A2B42] mb-1">
                 E-mail Cadastrado
@@ -188,9 +253,14 @@ onUnmounted(() => {
                   type="email"
                   required
                   placeholder="seuemail@exemplo.com"
-                  class="w-full pl-11 pr-4 py-2.5 sm:py-3 bg-white border border-[#D9D3C7] rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                  :aria-invalid="Boolean(fieldErrors.email)"
+                  :class="fieldErrors.email ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                  class="w-full pl-11 pr-4 py-2.5 sm:py-3 bg-white border rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
                 />
               </div>
+              <p v-if="fieldErrors.email" class="mt-1 text-xs text-red-600 font-medium">
+                {{ fieldErrors.email }}
+              </p>
             </div>
 
             <div>
@@ -204,9 +274,14 @@ onUnmounted(() => {
                   type="password"
                   required
                   placeholder="••••••••"
-                  class="w-full pl-11 pr-4 py-2.5 sm:py-3 bg-white border border-[#D9D3C7] rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                  :aria-invalid="Boolean(fieldErrors.password)"
+                  :class="fieldErrors.password ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                  class="w-full pl-11 pr-4 py-2.5 sm:py-3 bg-white border rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
                 />
               </div>
+              <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600 font-medium">
+                {{ fieldErrors.password }}
+              </p>
             </div>
 
             <button
@@ -233,11 +308,11 @@ onUnmounted(() => {
               @click="handleDemoLogin"
             >
               <ShieldCheck :size="16" />
-              <span>Acesso Rápido com Conta Demo (Heder David)</span>
+              <span>Acesso Rápido com Conta Demo (Marina Costa)</span>
             </button>
           </form>
 
-          <form v-else class="space-y-3" @submit.prevent="handleRegister">
+          <form v-else novalidate class="space-y-3" @submit.prevent="handleRegister">
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-[#0A2B42] mb-1">
                 Nome Completo
@@ -249,9 +324,14 @@ onUnmounted(() => {
                   type="text"
                   required
                   placeholder="Nome do Colecionador"
-                  class="w-full pl-11 pr-4 py-2.5 bg-white border border-[#D9D3C7] rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                  :aria-invalid="Boolean(fieldErrors.name)"
+                  :class="fieldErrors.name ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                  class="w-full pl-11 pr-4 py-2.5 bg-white border rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
                 />
               </div>
+              <p v-if="fieldErrors.name" class="mt-1 text-xs text-red-600 font-medium">
+                {{ fieldErrors.name }}
+              </p>
             </div>
 
             <div>
@@ -265,9 +345,14 @@ onUnmounted(() => {
                   type="email"
                   required
                   placeholder="seuemail@exemplo.com"
-                  class="w-full pl-11 pr-4 py-2.5 bg-white border border-[#D9D3C7] rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                  :aria-invalid="Boolean(fieldErrors.email)"
+                  :class="fieldErrors.email ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                  class="w-full pl-11 pr-4 py-2.5 bg-white border rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
                 />
               </div>
+              <p v-if="fieldErrors.email" class="mt-1 text-xs text-red-600 font-medium">
+                {{ fieldErrors.email }}
+              </p>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -308,10 +393,15 @@ onUnmounted(() => {
                   v-model="registerPassword"
                   type="password"
                   required
-                  placeholder="••••••••"
-                  class="w-full pl-11 pr-4 py-2.5 bg-white border border-[#D9D3C7] rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                  placeholder="Mínimo de 6 caracteres"
+                  :aria-invalid="Boolean(fieldErrors.password)"
+                  :class="fieldErrors.password ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                  class="w-full pl-11 pr-4 py-2.5 bg-white border rounded-xl text-xs sm:text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
                 />
               </div>
+              <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600 font-medium">
+                {{ fieldErrors.password }}
+              </p>
             </div>
 
             <button

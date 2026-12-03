@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { User, SavedAddress } from '@/types/auth'
+import type { User } from '@/types/auth'
 import { useAuthStore } from '@/stores/auth'
+import { addressService } from '@/services/addressService'
 import {
-  MapPin,
-  Plus,
   ShieldCheck,
-  CheckCircle2,
+  Plus,
   Trash2,
-  Building,
   Home
 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
@@ -21,6 +19,7 @@ const props = defineProps<Props>()
 const authStore = useAuthStore()
 
 const isAddingNew = ref(false)
+const isSaving = ref(false)
 const newLabel = ref('')
 const newCep = ref('')
 const newStreet = ref('')
@@ -30,51 +29,62 @@ const newNeighborhood = ref('')
 const newCity = ref('')
 const newState = ref('')
 
-function handleAddAddress() {
-  if (!newStreet.value || !newNumber.value || !newCity.value) {
+async function handleAddAddress() {
+  if (!newStreet.value || !newNumber.value || !newCity.value || !newCep.value) {
     toast.error('Preencha os campos obrigatórios do endereço.')
     return
   }
 
-  const newAddress: SavedAddress = {
-    id: `addr-${Date.now()}`,
-    label: newLabel.value || 'Novo Endereço',
-    isDefault: props.user.addresses.length === 0,
-    cep: newCep.value || '00000-000',
-    street: newStreet.value,
-    number: newNumber.value,
-    complement: newComplement.value,
-    neighborhood: newNeighborhood.value || 'Bairro',
-    city: newCity.value,
-    state: newState.value || 'UF'
+  isSaving.value = true
+  try {
+    await addressService.create({
+      label: newLabel.value || 'Novo Endereço',
+      isDefault: props.user.addresses.length === 0,
+      cep: newCep.value,
+      street: newStreet.value,
+      number: newNumber.value,
+      complement: newComplement.value,
+      neighborhood: newNeighborhood.value || 'Centro',
+      city: newCity.value,
+      state: newState.value || 'UF'
+    })
+    await authStore.refreshProfile()
+    toast.success('Endereço salvo com sucesso!')
+
+    isAddingNew.value = false
+    newLabel.value = ''
+    newCep.value = ''
+    newStreet.value = ''
+    newNumber.value = ''
+    newComplement.value = ''
+    newNeighborhood.value = ''
+    newCity.value = ''
+    newState.value = ''
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Erro ao salvar endereço.')
+  } finally {
+    isSaving.value = false
   }
-
-  authStore.updateProfile({
-    addresses: [...props.user.addresses, newAddress]
-  })
-
-  isAddingNew.value = false
-  newLabel.value = ''
-  newCep.value = ''
-  newStreet.value = ''
-  newNumber.value = ''
-  newComplement.value = ''
-  newNeighborhood.value = ''
-  newCity.value = ''
-  newState.value = ''
 }
 
-function setDefaultAddress(id: string) {
-  const updated = props.user.addresses.map((a) => ({
-    ...a,
-    isDefault: a.id === id
-  }))
-  authStore.updateProfile({ addresses: updated })
+async function setDefaultAddress(id: string) {
+  try {
+    await addressService.setDefault(id)
+    await authStore.refreshProfile()
+    toast.success('Endereço principal atualizado.')
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Erro ao definir endereço principal.')
+  }
 }
 
-function removeAddress(id: string) {
-  const updated = props.user.addresses.filter((a) => a.id !== id)
-  authStore.updateProfile({ addresses: updated })
+async function removeAddress(id: string) {
+  try {
+    await addressService.remove(id)
+    await authStore.refreshProfile()
+    toast.info('Endereço removido.')
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Erro ao remover endereço.')
+  }
 }
 </script>
 

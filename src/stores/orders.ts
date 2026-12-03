@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
-import { useLocalStorage } from '@vueuse/core'
+import { computed, ref } from 'vue'
 import type { Order } from '@/types/order'
-import { mockOrders } from '@/mocks/orders'
+import { orderService } from '@/services/orderService'
 
 export const useOrdersStore = defineStore('orders', () => {
-  const orders = useLocalStorage<Order[]>('leve-o-mar:user-orders', mockOrders)
+  const orders = ref<Order[]>([])
+  const isLoading = ref(false)
 
   const activeOrders = computed(() =>
     orders.value.filter((o) => o.status !== 'DELIVERED')
@@ -26,8 +26,25 @@ export const useOrdersStore = defineStore('orders', () => {
     }, 0)
   )
 
+  async function fetchMyOrders() {
+    isLoading.value = true
+    try {
+      orders.value = await orderService.getMyOrders()
+    } catch {
+      orders.value = []
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   function addOrder(order: Order) {
-    orders.value.unshift(order)
+    if (!orders.value.some((o) => o.id === order.id)) {
+      orders.value.unshift(order)
+    }
+  }
+
+  function clearOrders() {
+    orders.value = []
   }
 
   function getOrderById(id: string): Order | undefined {
@@ -41,6 +58,14 @@ export const useOrdersStore = defineStore('orders', () => {
     )
   }
 
+  async function fetchByTracking(code: string): Promise<Order | null> {
+    try {
+      return await orderService.getByTracking(code)
+    } catch {
+      return null
+    }
+  }
+
   function getOrderByOrderNumber(orderNumber: string): Order | undefined {
     const clean = orderNumber.trim().toUpperCase()
     return orders.value.find((o) => o.orderNumber.toUpperCase() === clean)
@@ -48,13 +73,17 @@ export const useOrdersStore = defineStore('orders', () => {
 
   return {
     orders,
+    isLoading,
     activeOrders,
     completedOrders,
     allCertificates,
     totalBottlesCount,
+    fetchMyOrders,
     addOrder,
+    clearOrders,
     getOrderById,
     getOrderByTracking,
+    fetchByTracking,
     getOrderByOrderNumber
   }
 })

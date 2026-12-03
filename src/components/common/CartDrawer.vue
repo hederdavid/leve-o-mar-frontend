@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
-import { mockAccessories } from '@/mocks/accessories'
+import { productService } from '@/services/productService'
 import type { Product } from '@/types/product'
 import {
   X,
@@ -22,6 +22,7 @@ const router = useRouter()
 const cartStore = useCartStore()
 const isSuccessOrder = ref(false)
 const orderNumber = ref('')
+const accessories = ref<Product[]>([])
 
 const FREE_SHIPPING_THRESHOLD = 79.9
 
@@ -66,7 +67,12 @@ function handleKeyDown(e: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', handleKeyDown))
+onMounted(() => {
+  window.addEventListener('keydown', handleKeyDown)
+  productService.getAccessories().then((list) => {
+    accessories.value = list
+  }).catch(() => {})
+})
 onUnmounted(() => window.removeEventListener('keydown', handleKeyDown))
 </script>
 
@@ -305,7 +311,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeyDown))
 
             <div class="space-y-2">
               <div
-                v-for="acc in mockAccessories"
+                v-for="acc in accessories"
                 :key="acc.id"
                 class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-[#E6E1D6] gap-2.5 shadow-sm"
               >

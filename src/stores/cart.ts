@@ -27,7 +27,33 @@ export const useCartStore = defineStore('cart', () => {
   const isDrawerOpen = ref(false)
   const lastAddedItem = ref<CartItem | null>(null)
   const shippingCep = useLocalStorage<string>('leve-o-mar:shipping-cep', '')
-  const selectedShipping = useLocalStorage<ShippingOption | null>('leve-o-mar:selected-shipping', null)
+  const selectedShipping = useLocalStorage<ShippingOption | null>('leve-o-mar:selected-shipping', null, {
+    flush: 'sync',
+    serializer: {
+      read(raw: string): ShippingOption | null {
+        if (!raw || raw === 'null' || raw === 'undefined') return null
+        try {
+          const parsed = JSON.parse(raw) as unknown
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            'id' in parsed &&
+            typeof parsed.id === 'string' &&
+            'price' in parsed &&
+            typeof parsed.price === 'number'
+          ) {
+            return parsed as ShippingOption
+          }
+          return null
+        } catch {
+          return null
+        }
+      },
+      write(val: ShippingOption | null): string {
+        return val ? JSON.stringify(val) : ''
+      }
+    }
+  })
   const couponCode = useLocalStorage<string>('leve-o-mar:coupon-code', '')
 
   const totalItemsCount = computed(() =>
@@ -41,12 +67,12 @@ export const useCartStore = defineStore('cart', () => {
   const hasFreeShipping = computed(() => subtotal.value >= FREE_SHIPPING_THRESHOLD)
 
   function isFreeShippingOption(option: ShippingOption | null): boolean {
-    if (!option || !hasFreeShipping.value) return false
+    if (!option || typeof option.id !== 'string' || !hasFreeShipping.value) return false
     return option.id.toLowerCase().includes('pac')
   }
 
   function getEffectiveShippingPrice(option: ShippingOption | null): number {
-    if (!option) return 0
+    if (!option || typeof option.price !== 'number') return 0
     return isFreeShippingOption(option) ? 0 : option.price
   }
 
@@ -67,11 +93,14 @@ export const useCartStore = defineStore('cart', () => {
     selectedShipping.value = option
   }
 
-  function addItem(product: Product, customization?: CartCustomization, quantity = 1) {
+  function addItem(product: Product, customization?: CartCustomization, quantity = 1, isBundleItem = false) {
     const qtyToAdd = Math.max(1, Math.floor(quantity))
     const incomingKey = getCustomizationKey(customization)
     const existingIndex = items.value.findIndex(
-      (item) => item.product.id === product.id && getCustomizationKey(item.customization) === incomingKey
+      (item) =>
+        item.product.id === product.id &&
+        Boolean(item.isBundleItem) === isBundleItem &&
+        getCustomizationKey(item.customization) === incomingKey
     )
 
     let targetItem: CartItem
@@ -83,6 +112,7 @@ export const useCartStore = defineStore('cart', () => {
         id: `cart-${product.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         product,
         quantity: qtyToAdd,
+        isBundleItem,
         customization,
         addedAt: new Date().toISOString()
       }

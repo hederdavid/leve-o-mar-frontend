@@ -1,19 +1,29 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
+import { newsletterService } from '@/services/newsletterService'
 import { Lock, Package, Sparkles, Instagram, PinIcon } from 'lucide-vue-next'
 
 const newsletterEmail = ref('')
+const isSubscribing = ref(false)
 
-function handleSubscribe() {
+async function handleSubscribe() {
   if (!newsletterEmail.value || !newsletterEmail.value.includes('@')) {
     toast.error('Por favor, digite um e-mail válido.')
     return
   }
-  toast.success('Inscrição confirmada na Newsletter da Temporada!', {
-    description: 'Você receberá os lançamentos de novos destinos em primeira mão.'
-  })
-  newsletterEmail.value = ''
+  isSubscribing.value = true
+  try {
+    await newsletterService.subscribe(newsletterEmail.value)
+    toast.success('Inscrição confirmada na Newsletter da Temporada!', {
+      description: 'Você receberá os lançamentos de novos destinos em primeira mão.'
+    })
+    newsletterEmail.value = ''
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Não foi possível concluir sua inscrição.')
+  } finally {
+    isSubscribing.value = false
+  }
 }
 </script>
 

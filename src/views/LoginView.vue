@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter, useRoute, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { extractAuthError, validateLoginFields } from '@/utils/authFormValidation'
 import NavbarHeader from '@/components/layout/NavbarHeader.vue'
 import FooterNavigation from '@/components/layout/FooterNavigation.vue'
-import { Mail, Lock, ArrowRight, ShieldCheck, Compass } from 'lucide-vue-next'
+import { Mail, Lock, ArrowRight, ShieldCheck, Compass, AlertCircle } from 'lucide-vue-next'
 
 const router = useRouter()
 const route = useRoute()
@@ -13,25 +14,51 @@ const authStore = useAuthStore()
 const email = ref('')
 const password = ref('')
 const isLoading = ref(false)
+const formError = ref('')
+const fieldErrors = ref<Record<string, string>>({})
+
+watch([email, password], () => {
+  if (formError.value || Object.keys(fieldErrors.value).length > 0) {
+    formError.value = ''
+    fieldErrors.value = {}
+  }
+})
 
 async function handleLogin() {
-  if (!email.value) return
+  const validation = validateLoginFields(email.value, password.value)
+  if (validation) {
+    formError.value = validation.message
+    fieldErrors.value = validation.fieldErrors
+    return
+  }
+
+  formError.value = ''
+  fieldErrors.value = {}
   isLoading.value = true
   try {
-    await authStore.login(email.value, password.value)
+    await authStore.login(email.value.trim(), password.value)
     const target = (route.query.redirect as string) || '/conta'
     router.push(target)
+  } catch (err: unknown) {
+    const parsed = extractAuthError(err, 'E-mail ou senha inválidos.')
+    formError.value = parsed.message
+    fieldErrors.value = parsed.fieldErrors
   } finally {
     isLoading.value = false
   }
 }
 
 async function handleDemoLogin() {
+  formError.value = ''
+  fieldErrors.value = {}
   isLoading.value = true
   try {
     await authStore.loginAsDemo()
     const target = (route.query.redirect as string) || '/conta'
     router.push(target)
+  } catch (err: unknown) {
+    const parsed = extractAuthError(err, 'Não foi possível entrar no modo de demonstração.')
+    formError.value = parsed.message
   } finally {
     isLoading.value = false
   }
@@ -54,7 +81,17 @@ async function handleDemoLogin() {
           </p>
         </div>
 
-        <form class="space-y-4" @submit.prevent="handleLogin">
+        <form novalidate class="space-y-4" @submit.prevent="handleLogin">
+          <div
+            v-if="formError"
+            role="alert"
+            aria-live="assertive"
+            class="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-xs sm:text-sm flex items-start gap-2.5"
+          >
+            <AlertCircle :size="18" class="shrink-0 mt-0.5 text-red-600" />
+            <span class="font-medium">{{ formError }}</span>
+          </div>
+
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-[#0A2B42] mb-1.5">
               E-mail do Colecionador
@@ -66,9 +103,14 @@ async function handleDemoLogin() {
                 type="email"
                 required
                 placeholder="seuemail@exemplo.com"
-                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border border-[#D9D3C7] rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                :aria-invalid="Boolean(fieldErrors.email)"
+                :class="fieldErrors.email ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
               />
             </div>
+            <p v-if="fieldErrors.email" class="mt-1 text-xs text-red-600 font-medium">
+              {{ fieldErrors.email }}
+            </p>
           </div>
 
           <div>
@@ -82,9 +124,14 @@ async function handleDemoLogin() {
                 type="password"
                 required
                 placeholder="••••••••"
-                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border border-[#D9D3C7] rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none focus:border-[#0A2B42] transition-colors"
+                :aria-invalid="Boolean(fieldErrors.password)"
+                :class="fieldErrors.password ? 'border-red-400 focus:border-red-500' : 'border-[#D9D3C7] focus:border-[#0A2B42]'"
+                class="w-full pl-11 pr-4 py-3 bg-[#FBF9F5] border rounded-xl text-sm text-[#0A2B42] placeholder-[#8A9BA8] focus:outline-none transition-colors"
               />
             </div>
+            <p v-if="fieldErrors.password" class="mt-1 text-xs text-red-600 font-medium">
+              {{ fieldErrors.password }}
+            </p>
           </div>
 
           <button

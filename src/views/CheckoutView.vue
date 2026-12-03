@@ -5,9 +5,7 @@ import { useCartStore, PIX_DISCOUNT_PERCENT } from '@/stores/cart'
 import { useOrdersStore } from '@/stores/orders'
 import { useAuthStore } from '@/stores/auth'
 import { orderService } from '@/services/orderService'
-import { demoUser } from '@/services/authService'
-import { mockProducts } from '@/mocks/products'
-import { mockOrders } from '@/mocks/orders'
+import { couponService } from '@/services/couponService'
 import type { ShippingOption } from '@/types/cart'
 import type { Order } from '@/types/order'
 import InteractiveCreditCard from '@/components/checkout/InteractiveCreditCard.vue'
@@ -88,10 +86,7 @@ const isCardFlipped = ref(false)
 
 const couponCode = ref(cartStore.couponCode || '')
 const discountPercent = ref(10)
-const isCouponApplied = ref(
-  cartStore.couponCode.trim().toUpperCase() === 'MAR10' ||
-    cartStore.couponCode.trim().toUpperCase() === 'LEVEOMAR'
-)
+const isCouponApplied = ref(Boolean(cartStore.couponCode))
 const termsAccepted = ref(true)
 
 const isSubmitting = ref(false)
@@ -143,59 +138,45 @@ const activeOrderForDisplay = computed<Order>(() => {
   if (createdOrder.value) {
     return createdOrder.value
   }
-  const fallbackItemProduct = cartStore.items[0]?.product || mockProducts[0]!
-  return (
-    ordersStore.orders[0] ||
-    mockOrders[0] || {
-      id: 'order-demo-849201',
-      orderNumber: orderNumber.value,
-      trackingCode: 'LOM-BR-849201BR',
-      customer: {
-        name: customerName.value || 'Colecionador Leve o Mar',
-        email: customerEmail.value || 'cliente@leveomar.com.br',
-        phone: customerPhone.value,
-        cpf: customerCpf.value
-      },
-      shippingAddress: {
-        cep: cep.value,
-        street: street.value,
-        number: number.value,
-        complement: complement.value,
-        neighborhood: neighborhood.value,
-        city: city.value,
-        state: state.value
-      },
-      items:
-        cartStore.items.length > 0
-          ? cartStore.items
-          : [
-              {
-                id: 'demo-item-1',
-                product: fallbackItemProduct,
-                quantity: 1,
-                addedAt: new Date().toISOString()
-              }
-            ],
-      shippingOption: selectedShipping.value || {
-        id: 'pac-seguro',
-        name: 'Entrega Padrão Marítima (PAC Protegido)',
-        carrier: 'Correios com Seguro Vidro',
-        price: 0,
-        estimatedDays: 7,
-        isFragileProtected: true
-      },
-      paymentMethod: paymentMethod.value,
-      subtotal: cartStore.subtotal,
-      shippingTotal: shippingAmount.value,
-      discount: discountAmount.value,
-      total: finalTotal.value,
-      status: 'PAID',
-      createdAt: new Date().toISOString(),
-      estimatedDeliveryDate: new Date(Date.now() + 5 * 86400000).toISOString(),
-      trackingEvents: [],
-      certificates: []
-    }
-  )
+  return {
+    id: 'order-preview',
+    orderNumber: orderNumber.value,
+    trackingCode: `LOM-BR-${orderNumber.value.replace(/\D/g, '') || '000000'}BR`,
+    customer: {
+      name: customerName.value || 'Colecionador Leve o Mar',
+      email: customerEmail.value || 'cliente@leveomar.com.br',
+      phone: customerPhone.value,
+      cpf: customerCpf.value
+    },
+    shippingAddress: {
+      cep: cep.value,
+      street: street.value,
+      number: number.value,
+      complement: complement.value,
+      neighborhood: neighborhood.value,
+      city: city.value,
+      state: state.value
+    },
+    items: cartStore.items,
+    shippingOption: selectedShipping.value || {
+      id: 'pac-seguro',
+      name: 'Entrega Padrão Marítima (PAC Protegido)',
+      carrier: 'Correios com Seguro Vidro',
+      price: 0,
+      estimatedDays: 7,
+      isFragileProtected: true
+    },
+    paymentMethod: paymentMethod.value,
+    subtotal: cartStore.subtotal,
+    shippingTotal: shippingAmount.value,
+    discount: discountAmount.value,
+    total: finalTotal.value,
+    status: 'PAID',
+    createdAt: new Date().toISOString(),
+    estimatedDeliveryDate: new Date(Date.now() + 5 * 86400000).toISOString(),
+    trackingEvents: [],
+    certificates: []
+  }
 })
 
 function formatCpfInput(event: Event) {
@@ -242,12 +223,35 @@ function formatCardExpiryInput(event: Event) {
   cardExpiry.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
 }
 
-function fillSavedProfile() {
-  const profile = authStore.user || demoUser
+function applyProfileFieldsFromUser() {
+  const profile = authStore.user
+  if (!profile) return
   customerName.value = profile.name
   customerEmail.value = profile.email
-  customerPhone.value = profile.phone || '(71) 99812-3456'
-  customerCpf.value = profile.cpf || '111.222.333-44'
+  customerPhone.value = profile.phone || ''
+  customerCpf.value = profile.cpf || ''
+  const defaultAddr = profile.addresses?.find((a) => a.isDefault) || profile.addresses?.[0]
+  if (defaultAddr) {
+    cep.value = defaultAddr.cep
+    street.value = defaultAddr.street
+    number.value = defaultAddr.number
+    complement.value = defaultAddr.complement || ''
+    neighborhood.value = defaultAddr.neighborhood
+    city.value = defaultAddr.city
+    state.value = defaultAddr.state
+    searchCep()
+  }
+}
+
+async function fillSavedProfile() {
+  if (!authStore.isAuthenticated) {
+    try {
+      await authStore.loginAsDemo()
+    } catch {
+      return
+    }
+  }
+  applyProfileFieldsFromUser()
   toast.success('Dados do seu perfil carregados.')
 }
 
@@ -297,76 +301,92 @@ async function searchCep() {
   }
 }
 
-function applyCoupon() {
-  if (
-    couponCode.value.trim().toUpperCase() === 'MAR10' ||
-    couponCode.value.trim().toUpperCase() === 'LEVEOMAR'
-  ) {
-    discountPercent.value = 10
+async function applyCoupon() {
+  const code = couponCode.value.trim().toUpperCase()
+  if (!code) return
+  try {
+    const res = await couponService.validate(code, cartStore.subtotal)
+    discountPercent.value = res.discountPercent
     isCouponApplied.value = true
-    cartStore.couponCode = couponCode.value.trim().toUpperCase()
-    toast.success('Cupom de 10% aplicado com sucesso!')
-  } else {
-    toast.error('Cupom inválido. Tente o código "MAR10".')
+    cartStore.couponCode = res.code
+    toast.success(`Cupom de ${res.discountPercent}% aplicado com sucesso!`)
+  } catch (err: unknown) {
+    isCouponApplied.value = false
+    cartStore.couponCode = ''
+    toast.error(err instanceof Error ? err.message : 'Cupom inválido. Tente o código "MAR10".')
   }
 }
 
 function copyPixKey() {
-  navigator.clipboard.writeText(
+  const pixPayload =
+    createdOrder.value?.qrCodePix ||
     '00020126360014BR.GOV.BCB.PIX0114+55719981234565204000053039865404189.905802BR5910LEVE O MAR'
-  )
+  navigator.clipboard.writeText(pixPayload)
   toast.success('Código Pix Copia e Cola copiado para a área de transferência!')
 }
 
 async function finalizeOrder(verifiedOtpCode?: string) {
+  if (cartStore.items.length === 0) {
+    toast.error('Sua sacola está vazia. Adicione ao menos uma garrafa para finalizar.')
+    return
+  }
+
   isSubmitting.value = true
   try {
     if (verifiedOtpCode) {
       authProtocol.value = `AUTH-3DS-${verifiedOtpCode}-BR`
     }
 
-    const itemsToOrder =
-      cartStore.items.length > 0
-        ? [...cartStore.items]
-        : activeOrderForDisplay.value.items
+    const cleanCardDigits = cardNumber.value.replace(/\D/g, '')
+    const cardBrand = cleanCardDigits.startsWith('5')
+      ? 'Mastercard'
+      : cleanCardDigits.startsWith('6')
+        ? 'Elo'
+        : 'Visa'
 
     const newOrder = await orderService.createOrder({
       customer: {
-        name: customerName.value || 'Marina Costa Navegante',
-        email: customerEmail.value || 'marina.navegante@exemplo.com.br',
-        phone: customerPhone.value || '(71) 99812-3456',
-        cpf: customerCpf.value || '111.222.333-44'
+        name: customerName.value.trim(),
+        email: customerEmail.value.trim(),
+        phone: customerPhone.value.trim(),
+        cpf: customerCpf.value.trim()
       },
       shippingAddress: {
-        cep: cep.value,
-        street: street.value,
-        number: number.value,
-        complement: complement.value,
-        neighborhood: neighborhood.value,
-        city: city.value,
-        state: state.value
+        cep: cep.value.trim(),
+        street: street.value.trim(),
+        number: number.value.trim(),
+        complement: complement.value.trim(),
+        neighborhood: neighborhood.value.trim(),
+        city: city.value.trim(),
+        state: state.value.trim()
       },
-      items: itemsToOrder,
-      shippingOption: selectedShipping.value || {
-        id: 'pac-seguro',
-        name: 'Entrega Padrão Marítima (PAC Protegido)',
-        carrier: 'Correios com Seguro Vidro',
-        price: 29.9,
-        estimatedDays: 7,
-        isFragileProtected: true
-      },
+      items: cartStore.items.map((item) => ({
+        productId: item.product.id,
+        quantity: item.quantity,
+        isBundleItem: Boolean(item.isBundleItem),
+        customization: item.customization
+      })),
+      shippingOptionId: selectedShipping.value?.id || 'pac-seguro',
       paymentMethod: paymentMethod.value,
-      subtotal: cartStore.subtotal || activeOrderForDisplay.value.subtotal,
-      shippingTotal: shippingAmount.value,
-      discount: discountAmount.value,
-      total: finalTotal.value || activeOrderForDisplay.value.total
+      couponCode: isCouponApplied.value ? cartStore.couponCode || couponCode.value.trim() : undefined,
+      paymentDetails: {
+        cardBrand: paymentMethod.value === 'CREDIT_CARD' ? cardBrand : undefined,
+        cardLast4: paymentMethod.value === 'CREDIT_CARD' ? cleanCardDigits.slice(-4) || '0000' : undefined,
+        installments: paymentMethod.value === 'CREDIT_CARD' ? Number(installments.value) || 1 : 1,
+        authProtocol: authProtocol.value
+      }
     })
 
     createdOrder.value = newOrder
     orderNumber.value = newOrder.orderNumber
     ordersStore.addOrder(newOrder)
     cartStore.clearCart()
+    cartStore.couponCode = ''
     currentStep.value = 7
+
+    if (authStore.isAuthenticated) {
+      authStore.refreshProfile().catch(() => {})
+    }
 
     analytics.track('complete_purchase', {
       orderNumber: newOrder.orderNumber,
@@ -389,8 +409,8 @@ async function finalizeOrder(verifiedOtpCode?: string) {
     } catch {
       // Ignora erro de canvas em ambiente de teste JSDOM
     }
-  } catch {
-    toast.error('Erro ao processar pedido. Tente novamente.')
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Erro ao processar pedido. Tente novamente.')
   } finally {
     isSubmitting.value = false
   }
@@ -412,13 +432,21 @@ watch(
 
 onMounted(() => {
   if (authStore.user) {
-    customerName.value = authStore.user.name
-    customerEmail.value = authStore.user.email
-    customerPhone.value = authStore.user.phone || ''
-    customerCpf.value = authStore.user.cpf || ''
+    checkoutMode.value = 'ACCOUNT'
+    applyProfileFieldsFromUser()
   }
-  if (cep.value.replace(/\D/g, '').length === 8) {
+  if (cep.value.replace(/\D/g, '').length === 8 && shippingOptions.value.length === 0) {
     searchCep()
+  }
+  if (cartStore.couponCode) {
+    couponService.validate(cartStore.couponCode, cartStore.subtotal)
+      .then((res) => {
+        discountPercent.value = res.discountPercent
+        isCouponApplied.value = true
+      })
+      .catch(() => {
+        isCouponApplied.value = false
+      })
   }
 })
 </script>
@@ -1321,7 +1349,7 @@ onMounted(() => {
                 <button
                   type="button"
                   class="text-[#0B3C5D] hover:underline inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer"
-                  @click="goToStep(4)"
+                  @click="goToStep(3)"
                 >
                   <Edit3 :size="11" />
                   <span>Alterar</span>

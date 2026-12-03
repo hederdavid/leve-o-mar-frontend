@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { mockProducts } from '@/mocks/products'
+import { ref, computed, onMounted } from 'vue'
+import { productService } from '@/services/productService'
 import type { Product } from '@/types/product'
 import BottleVisual from '@/components/common/BottleVisual.vue'
 import { useCartStore } from '@/stores/cart'
@@ -10,21 +10,31 @@ import { Plus, Heart } from 'lucide-vue-next'
 const activeFilter = ref<string>('Todas as Praias')
 const filters = ['Todas as Praias', 'Nordeste', 'Sul / Sudeste', 'Praias Paradisíacas', 'Lote Limitado']
 
+const products = ref<Product[]>([])
 const cartStore = useCartStore()
 const wishlistStore = useWishlistStore()
 
 const filteredProducts = computed(() => {
-  if (activeFilter.value === 'Todas as Praias') return mockProducts
-  if (activeFilter.value === 'Nordeste') return mockProducts.filter((p) => p.region === 'Nordeste')
-  if (activeFilter.value === 'Sul / Sudeste') return mockProducts.filter((p) => p.region === 'Sul' || p.region === 'Sudeste')
-  if (activeFilter.value === 'Praias Paradisíacas') return mockProducts.filter((p) => p.waterType === 'Piscinas Naturais' || p.waterType === 'Mar Calmo & Cristalino')
-  if (activeFilter.value === 'Lote Limitado') return mockProducts.filter((p) => p.isLimitedEdition)
-  return mockProducts
+  if (activeFilter.value === 'Todas as Praias') return products.value
+  if (activeFilter.value === 'Nordeste') return products.value.filter((p) => p.region === 'Nordeste')
+  if (activeFilter.value === 'Sul / Sudeste') return products.value.filter((p) => p.region === 'Sul' || p.region === 'Sudeste')
+  if (activeFilter.value === 'Praias Paradisíacas') return products.value.filter((p) => p.waterType === 'Piscinas Naturais' || p.waterType === 'Mar Calmo & Cristalino')
+  if (activeFilter.value === 'Lote Limitado') return products.value.filter((p) => p.isLimitedEdition)
+  return products.value
 })
 
 function handleAddToCart(product: Product) {
   cartStore.addItem(product)
 }
+
+onMounted(async () => {
+  try {
+    const res = await productService.getAll({ type: 'BOTTLE' })
+    products.value = res.products
+  } catch {
+    products.value = []
+  }
+})
 </script>
 
 <template>

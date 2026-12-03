@@ -5,7 +5,10 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import CartView from '@/views/CartView.vue'
 import { useCartStore } from '@/stores/cart'
 import { orderService } from '@/services/orderService'
+import { productService } from '@/services/productService'
+import { couponService } from '@/services/couponService'
 import { mockProducts } from '@/mocks/products'
+import { mockAccessories } from '@/mocks/accessories'
 
 function createTestRouter() {
   return createRouter({
@@ -29,6 +32,14 @@ describe('CartView.vue', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
+    vi.spyOn(productService, 'getAccessories').mockResolvedValue(mockAccessories)
+    vi.spyOn(couponService, 'validate').mockResolvedValue({
+      code: 'MAR10',
+      description: 'Desconto 10%',
+      discountPercent: 10,
+      discountAmount: 8.99,
+      valid: true
+    })
   })
 
   it('renderiza itens do carrinho (Tela 07) e calcula frete e prazo com CEP (Tela 08)', async () => {
@@ -113,6 +124,7 @@ describe('CartView.vue', () => {
     const couponForm = couponInput.element.closest('form')
     expect(couponForm).not.toBeNull()
     await wrapper.findAll('form')[1]!.trigger('submit.prevent')
+    await flushPromises()
 
     expect(cartStore.couponCode).toBe('MAR10')
     expect(wrapper.text()).toContain('Desconto Cupom (10%)')

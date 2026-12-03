@@ -1,12 +1,15 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import type { WishlistItem } from '@/types/wishlist'
 import type { Product } from '@/types/product'
+import { wishlistService } from '@/services/wishlistService'
+import { useAuthStore } from './auth'
 import { toast } from 'vue-sonner'
 
 export const useWishlistStore = defineStore('wishlist', () => {
   const items = useLocalStorage<WishlistItem[]>('leve-o-mar:wishlist-items', [])
+  const isLoading = ref(false)
 
   const count = computed(() => items.value.length)
 
@@ -14,8 +17,33 @@ export const useWishlistStore = defineStore('wishlist', () => {
     return items.value.some((item) => item.productId === productId)
   }
 
-  function toggleWishlist(product: Product) {
+  async function fetchWishlist() {
+    const authStore = useAuthStore()
+    if (!authStore.isAuthenticated) return
+    isLoading.value = true
+    try {
+      items.value = await wishlistService.list()
+    } catch {
+      items.value = []
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  async function toggleWishlist(product: Product) {
+    const authStore = useAuthStore()
     const exists = isInWishlist(product.id)
+
+    if (authStore.isAuthenticated) {
+      if (exists) {
+        items.value = await wishlistService.remove(product.id)
+        toast.info(`"${product.name}" removida das praias desejadas.`)
+      } else {
+        items.value = await wishlistService.add(product.id)
+        toast.success(`"${product.name}" salva nas suas praias desejadas!`)
+      }
+      return
+    }
 
     if (exists) {
       items.value = items.value.filter((item) => item.productId !== product.id)
@@ -36,16 +64,28 @@ export const useWishlistStore = defineStore('wishlist', () => {
     }
   }
 
-  function removeFromWishlist(productId: string) {
-    items.value = items.value.filter((item) => item.productId !== productId)
+  async function removeFromWishlist(productId: string) {
+    const authStore = useAuthStore()
+    if (authStore.isAuthenticated) {
+      items.value = await wishlistService.remove(productId)
+    } else {
+      items.value = items.value.filter((item) => item.productId !== productId)
+    }
     toast.info('Item removido da lista de desejos.')
+  }
+
+  function clearWishlist() {
+    items.value = []
   }
 
   return {
     items,
+    isLoading,
     count,
     isInWishlist,
+    fetchWishlist,
     toggleWishlist,
-    removeFromWishlist
+    removeFromWishlist,
+    clearWishlist
   }
 })

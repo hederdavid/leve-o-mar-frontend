@@ -28,14 +28,24 @@ const ordersStore = useOrdersStore()
 const searchInput = ref('')
 const currentOrder = ref<Order | null>(null)
 const hasSearched = ref(false)
+const isSearching = ref(false)
 
-function searchTracking(codeToSearch?: string) {
-  const query = codeToSearch || searchInput.value
+async function searchTracking(codeToSearch?: string) {
+  const query = (codeToSearch || searchInput.value).trim()
   if (!query) return
 
   hasSearched.value = true
-  const found = ordersStore.getOrderByTracking(query)
-  currentOrder.value = found || null
+  isSearching.value = true
+  try {
+    const localFound = ordersStore.getOrderByTracking(query)
+    if (localFound) {
+      currentOrder.value = localFound
+    }
+    const remoteFound = await ordersStore.fetchByTracking(query)
+    currentOrder.value = remoteFound || localFound || null
+  } finally {
+    isSearching.value = false
+  }
 
   if (codeToSearch) {
     searchInput.value = codeToSearch
@@ -215,6 +225,11 @@ onMounted(() => {
             Destino: {{ currentOrder.shippingAddress.city }} - {{ currentOrder.shippingAddress.state }}
           </span>
         </div>
+      </div>
+
+      <div v-else-if="isSearching" class="p-12 text-center bg-white rounded-3xl border border-[#E6E1D6] space-y-3">
+        <div class="w-10 h-10 border-4 border-[#0B3C5D] border-t-transparent rounded-full animate-spin mx-auto" />
+        <p class="text-xs text-[#5A738E]">Consultando coordenadas e histórico da expedição...</p>
       </div>
 
       <div v-else-if="hasSearched" class="p-12 text-center bg-white rounded-3xl border border-[#E6E1D6]">

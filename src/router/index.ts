@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import { analytics } from '@/services/analytics'
 import { useSeo } from '@/composables/useSeo'
+import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -122,8 +123,34 @@ const router = createRouter({
         title: 'Rastreamento Sensorial de Pedidos',
         description: 'Acompanhe a coleta, filtragem mineral, caligrafia e expedição da sua garrafa em tempo real.'
       }
+    },
+    {
+      path: '/admin',
+      name: 'admin',
+      component: () => import('../views/AdminView.vue'),
+      meta: {
+        requiresAdmin: true,
+        title: 'Painel Administrativo · Gestão do E-commerce',
+        description: 'Gerencie produtos, estoque, praias, pedidos, rastreamento, cupons e newsletter do Leve o Mar.'
+      }
     }
   ]
+})
+
+router.beforeEach(async (to) => {
+  if (to.meta.requiresAdmin) {
+    const authStore = useAuthStore()
+    if (authStore.token && !authStore.user) {
+      await authStore.hydrateSession()
+    }
+    if (!authStore.isAuthenticated) {
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+    if (!authStore.isAdmin) {
+      return { name: 'account' }
+    }
+  }
+  return true
 })
 
 router.afterEach((to) => {

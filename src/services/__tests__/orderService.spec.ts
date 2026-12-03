@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { orderService } from '../orderService'
-import type { Order } from '@/types/order'
+import { mockOrders } from '@/mocks/orders'
 import { mockProducts } from '@/mocks/products'
 
 describe('orderService', () => {
@@ -14,16 +14,45 @@ describe('orderService', () => {
       await expect(orderService.lookupShippingAndAddress('123456789')).rejects.toThrow('CEP inválido')
     })
 
-    it('calcula frete para região Sudeste com proteção contra quebra', async () => {
-      // Mock global fetch para simular retorno da API ViaCEP
+    it('calcula frete para região Sudeste com proteção contra quebra via API', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
         json: async () => ({
-          cep: '01310-100',
-          logradouro: 'Avenida Paulista',
-          bairro: 'Bela Vista',
-          localidade: 'São Paulo',
-          uf: 'SP'
+          address: {
+            cep: '01310-100',
+            street: 'Avenida Paulista',
+            neighborhood: 'Bela Vista',
+            city: 'São Paulo',
+            state: 'SP'
+          },
+          options: [
+            {
+              id: 'pac-seguro',
+              name: 'Entrega Padrão Marítima (PAC Protegido)',
+              carrier: 'Correios com Seguro Vidro',
+              price: 18.9,
+              estimatedDays: 4,
+              isFragileProtected: true
+            },
+            {
+              id: 'sedex-expresso',
+              name: 'Sedex Expresso Brisa',
+              carrier: 'Sedex Direto com Embalagem Antichoque',
+              price: 32.5,
+              estimatedDays: 2,
+              isFragileProtected: true
+            },
+            {
+              id: 'loggi-eco',
+              name: 'Transportadora Especial Frágil Eco',
+              carrier: 'Jadlog Blue Antichoque',
+              price: 24.9,
+              estimatedDays: 3,
+              isFragileProtected: true
+            }
+          ]
         })
       } as Response)
 
@@ -39,15 +68,29 @@ describe('orderService', () => {
       expect(pac?.price).toBe(18.9)
     })
 
-    it('calcula frete para região Nordeste', async () => {
+    it('calcula frete para região Nordeste via API', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
         json: async () => ({
-          cep: '40020-000',
-          logradouro: 'Praça da Sé',
-          bairro: 'Centro Histórico',
-          localidade: 'Salvador',
-          uf: 'BA'
+          address: {
+            cep: '40020-000',
+            street: 'Praça da Sé',
+            neighborhood: 'Centro Histórico',
+            city: 'Salvador',
+            state: 'BA'
+          },
+          options: [
+            {
+              id: 'pac-seguro',
+              name: 'Entrega Padrão Marítima (PAC Protegido)',
+              carrier: 'Correios com Seguro Vidro',
+              price: 29.9,
+              estimatedDays: 7,
+              isFragileProtected: true
+            }
+          ]
         })
       } as Response)
 
@@ -60,40 +103,26 @@ describe('orderService', () => {
       expect(pac).toBeDefined()
       expect(pac?.price).toBe(29.9)
     })
-
-    it('utiliza estimativa regional de fallback se a requisição à API falhar', async () => {
-      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Network error'))
-
-      const result = await orderService.lookupShippingAndAddress('01001-000')
-
-      expect(result.address.state).toBe('SP')
-      expect(result.options.length).toBeGreaterThan(0)
-    })
   })
 
   describe('createOrder', () => {
-    it('cria pedido com eventos de rastreio e certificados de autenticidade', async () => {
-      const payload: Parameters<typeof orderService.createOrder>[0] = {
+    it('envia pedido para a API e retorna eventos de rastreio e certificados', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => mockOrders[0]
+      } as Response)
+
+      const order = await orderService.createOrder({
         items: [
           {
-            id: 'item-1',
-            product: mockProducts[0]!,
+            productId: mockProducts[0]!.id,
             quantity: 1,
-            addedAt: new Date().toISOString()
+            isBundleItem: false
           }
         ],
-        subtotal: mockProducts[0]!.price,
-        shippingOption: {
-          id: 'pac-seguro',
-          name: 'PAC Protegido',
-          carrier: 'Correios',
-          price: 18.9,
-          estimatedDays: 4,
-          isFragileProtected: true
-        },
-        shippingTotal: 18.9,
-        discount: 0,
-        total: mockProducts[0]!.price + 18.9,
+        shippingOptionId: 'pac-seguro',
         paymentMethod: 'PIX',
         customer: {
           name: 'Mariana Silva',
@@ -109,17 +138,13 @@ describe('orderService', () => {
           city: 'São Paulo',
           state: 'SP'
         }
-      }
-
-      const order = await orderService.createOrder(payload)
+      })
 
       expect(order.id).toBeDefined()
       expect(order.orderNumber).toMatch(/^LOM-\d+$/)
       expect(order.trackingCode).toMatch(/^LOM-BR-\d+BR$/)
-      expect(order.status).toBe('PAID')
       expect(order.trackingEvents.length).toBe(6)
       expect(order.certificates.length).toBe(1)
-      expect(order.certificates[0]?.curatorSignature).toContain('Leve o Mar')
     })
   })
 })

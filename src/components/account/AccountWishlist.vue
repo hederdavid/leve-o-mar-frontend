@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { useWishlistStore } from '@/stores/wishlist'
 import { useCartStore } from '@/stores/cart'
-import { mockProducts } from '@/mocks/products'
+import { productService } from '@/services/productService'
 import { RouterLink } from 'vue-router'
+import { toast } from 'vue-sonner'
 import {
   Heart,
   ShoppingBag,
   Trash2,
   MapPin,
-  ArrowRight,
-  Sparkles
+  ArrowRight
 } from 'lucide-vue-next'
 
 const wishlistStore = useWishlistStore()
@@ -19,10 +19,12 @@ function formatPrice(val: number) {
   return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
-function handleAddToCart(productId: string) {
-  const prod = mockProducts.find((p) => p.id === productId)
-  if (prod) {
+async function handleAddToCart(productId: string) {
+  try {
+    const prod = await productService.getById(productId)
     cartStore.addItem(prod)
+  } catch {
+    toast.error('Não foi possível adicionar o produto ao carrinho.')
   }
 }
 </script>

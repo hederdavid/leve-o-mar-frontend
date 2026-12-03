@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { User } from '@/types/auth'
 import type { Order } from '@/types/order'
-import { mockProducts } from '@/mocks/products'
+import type { Product } from '@/types/product'
+import { productService } from '@/services/productService'
 import { RouterLink } from 'vue-router'
 import {
   Compass,
-  Award,
-  MapPin,
   Lock,
   CheckCircle2,
-  Droplets,
   ArrowUpRight
 } from 'lucide-vue-next'
 
@@ -20,6 +18,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const catalogBottles = ref<Product[]>([])
 
 const collectedBeachSlugs = computed(() => {
   const set = new Set<string>()
@@ -31,11 +30,20 @@ const collectedBeachSlugs = computed(() => {
   return set
 })
 
-const totalBeaches = computed(() => mockProducts.length)
+const totalBeaches = computed(() => catalogBottles.value.length)
 const collectedCount = computed(() => collectedBeachSlugs.value.size)
 const percentageExplored = computed(() =>
   Math.round((collectedCount.value / (totalBeaches.value || 1)) * 100)
 )
+
+onMounted(async () => {
+  try {
+    const res = await productService.getAll({ type: 'BOTTLE' })
+    catalogBottles.value = res.products
+  } catch {
+    catalogBottles.value = []
+  }
+})
 </script>
 
 <template>
@@ -81,7 +89,7 @@ const percentageExplored = computed(() =>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div
-          v-for="product in mockProducts"
+          v-for="product in catalogBottles"
           :key="product.id"
           class="p-5 rounded-3xl border transition-all flex flex-col justify-between"
           :class="[
